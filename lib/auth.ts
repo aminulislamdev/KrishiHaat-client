@@ -1,0 +1,55 @@
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { MongoClient } from "mongodb";
+
+// Next.js reloads modules in development, so we reuse one Mongo client
+// instead of opening a new connection on every reload.
+const globalForMongo = globalThis as unknown as { mongoClient?: MongoClient };
+const mongoClient = globalForMongo.mongoClient ?? new MongoClient(process.env.MONGODB_URI ?? "");
+
+if (process.env.NODE_ENV !== "production") {
+  globalForMongo.mongoClient = mongoClient;
+}
+
+// BetterAuth stores users in the same MongoDB the Express API reads.
+// It runs inside Next.js, and the Express API only verifies the JWT.
+export const auth = betterAuth({
+  database: mongodbAdapter(mongoClient.db()),
+  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL,
+  trustedOrigins: [process.env.BETTER_AUTH_URL ?? "http://localhost:3000"],
+  emailAndPassword: { enabled: true },
+  socialProviders: {
+    google: {
+      // .env currently stores these as Google_Cloud_ID / Google_Cloud_SECRET,
+      // so we accept the standard names first and fall back to the old ones.
+      clientId: process.env.GOOGLE_CLIENT_ID ?? process.env.Google_Cloud_ID ?? "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? process.env.Google_Cloud_SECRET ?? "",
+    },
+  },
+  user: {
+    // The same extra fields the Express API and the client expect.
+    additionalFields: {
+      role: { type: "string", required: false, defaultValue: "user" },
+      phone: { type: "string", required: false },
+      district: { type: "string", required: false },
+      address: { type: "string", required: false },
+      farmName: { type: "string", required: false },
+      // input: false means clients can never send this -
+      // only the admin API sets it.
+      isVerified: { type: "boolean", required: false, defaultValue: false, input: false },
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // BR-10: registration may only create buyers or operators.
+        // Anything else (for example a forged role: "admin") becomes "user".
+        before: async (user) => {
+          const role = user.role === "operator" ? "operator" : "user";
+          return { data: { ...user, role } };
+        },
+      },
+    },
+  },
+});
