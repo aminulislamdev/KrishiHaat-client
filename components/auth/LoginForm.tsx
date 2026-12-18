@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { authClient, storeApiToken } from "@/lib/auth-client";
+import { dashboardFor } from "@/lib/constants";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
 type LoginValues = {
@@ -22,8 +23,9 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Go back to the page the user wanted (?redirect=...), else home.
-  const redirectTo = searchParams.get("redirect") ?? "/";
+  // Go back to the page the user wanted (?redirect=...),
+  // otherwise the dashboard is used below.
+  const redirectTo = searchParams.get("redirect") ?? "";
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,14 +34,30 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<LoginValues>();
+
+  // The current BetterAuth session, used to keep signed-in users
+  // away from the login page.
+  const { data: session, isPending } = authClient.useSession();
+
+  // Set after a successful submit: that navigation must not be
+  // overridden by the redirect effect below.
+  const hasJustNavigated = useRef(false);
+
+  useEffect(() => {
+    // Already signed in (a revisit)? Skip the form entirely.
+    if (isPending || !session || hasJustNavigated.current) return;
+
+    router.replace(dashboardFor(session.user.role));
+  }, [isPending, session, router]);
 
   const onSubmit = async (values: LoginValues) => {
     setIsSubmitting(true);
 
     // BetterAuth checks the credentials against MongoDB.
-    const { error } = await authClient.signIn.email({
+    const { data, error } = await authClient.signIn.email({
       email: values.email,
       password: values.password,
     });
@@ -51,11 +69,21 @@ export function LoginForm() {
       return;
     }
 
+    // We navigate ourselves from here - stop the session effect.
+    hasJustNavigated.current = true;
+
+    // Sign-in worked: clear every field (the password especially)
+    // so revisiting this page never shows old input.
+    reset();
+    setShowPassword(false);
+
     // Store the API JWT before navigating, so the navbar knows the user.
     await storeApiToken();
 
     toast.success("Welcome back");
-    router.push(redirectTo);
+
+    // replace() keeps the login page out of the browser history.
+    router.replace(redirectTo || dashboardFor(data?.user?.role));
   };
 
   const handleGoogleSignIn = async () => {
@@ -75,7 +103,13 @@ export function LoginForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+      <form
+        onSubmit={(event) => {
+          void handleSubmit(onSubmit)(event);
+        }}
+        className="flex flex-col gap-4"
+        noValidate
+      >
         <div className="flex flex-col gap-1">
           <label htmlFor="email" className="text-sm font-medium">
             Email address

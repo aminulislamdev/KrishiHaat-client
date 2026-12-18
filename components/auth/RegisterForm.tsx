@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -10,7 +10,7 @@ import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
 import { authClient, storeApiToken } from "@/lib/auth-client";
-import { DISTRICTS } from "@/lib/constants";
+import { DISTRICTS, dashboardFor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
@@ -48,8 +48,24 @@ export function RegisterForm() {
     register,
     handleSubmit,
     watch,
+    reset,
     formState: { errors },
   } = useForm<RegisterValues>();
+
+  // The current BetterAuth session, used to keep signed-in users
+  // away from the register page.
+  const { data: session, isPending } = authClient.useSession();
+
+  // Set after a successful submit: that navigation must not be
+  // overridden by the redirect effect below.
+  const hasJustNavigated = useRef(false);
+
+  useEffect(() => {
+    // Already signed in (a revisit)? Skip the form entirely.
+    if (isPending || !session || hasJustNavigated.current) return;
+
+    router.replace(dashboardFor(session.user.role));
+  }, [isPending, session, router]);
 
   // The confirm field and the farm name depend on other fields.
   const passwordValue = watch("password") ?? "";
@@ -58,7 +74,7 @@ export function RegisterForm() {
     setIsSubmitting(true);
 
     // BetterAuth creates the user; extra fields come from additionalFields.
-    const { error } = await authClient.signUp.email({
+    const { data, error } = await authClient.signUp.email({
       name: values.name,
       email: values.email,
       password: values.password,
@@ -77,12 +93,22 @@ export function RegisterForm() {
       return;
     }
 
+    // We navigate ourselves from here - stop the session effect.
+    hasJustNavigated.current = true;
+
+    // Registration worked: clear all fields (both passwords too)
+    // and put the role toggle back to its default.
+    reset();
+    setAccountType("user");
+    setShowPassword(false);
+
     // Store the API JWT before navigating, so the navbar knows the user.
     await storeApiToken();
 
     toast.success("Account created");
-    // The dashboards come later - home for now.
-    router.push("/");
+
+    // replace() keeps the register page out of the browser history.
+    router.replace(dashboardFor(data?.user?.role));
   };
 
   const handleGoogleSignIn = async () => {

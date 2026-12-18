@@ -46,3 +46,14 @@ export const BATCH_SORT_OPTIONS = [
   { value: "price-asc", label: "Price: Low to High" },
   { value: "price-desc", label: "Price: High to Low" },
 ] as const;
+
+// The dashboard route for each role.
+const DASHBOARD_BY_ROLE: Record<string, string> = {
+  user: "/dashboard/user",
+  operator: "/dashboard/operator",
+  admin: "/dashboard/admin",
+};
+
+// Safe lookup: an unknown or missing role falls back to the buyer dashboard.
+export const dashboardFor = (role?: string | null) =>
+  DASHBOARD_BY_ROLE[role ?? "user"] ?? DASHBOARD_BY_ROLE.user;
