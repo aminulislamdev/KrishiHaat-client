@@ -41,3 +41,16 @@ export const clearToken = (): void => {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_KEY);
 };
+
+// After a successful sign in, ask our Next.js token route for an API JWT
+// and store it. The Express API and the navbar read it from localStorage.
+export const storeApiToken = async (): Promise<boolean> => {
+  const response = await fetch("/api/token");
+  if (!response.ok) return false;
+
+  const data = (await response.json()) as { token?: string };
+  if (!data.token) return false;
+
+  setToken(data.token);
+  return true;
+};

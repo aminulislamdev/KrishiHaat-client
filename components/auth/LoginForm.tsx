@@ -8,7 +8,7 @@ import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
-import { authClient } from "@/lib/auth-client";
+import { authClient, storeApiToken } from "@/lib/auth-client";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
 type LoginValues = {
@@ -50,6 +50,9 @@ export function LoginForm() {
       toast.error(error.message ?? "Could not sign in");
       return;
     }
+
+    // Store the API JWT before navigating, so the navbar knows the user.
+    await storeApiToken();
 
     toast.success("Welcome back");
     router.push(redirectTo);

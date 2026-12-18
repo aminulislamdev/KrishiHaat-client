@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
-import { authClient } from "@/lib/auth-client";
+import { authClient, storeApiToken } from "@/lib/auth-client";
 import { DISTRICTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { GoogleSignInButton } from "./GoogleSignInButton";
@@ -76,6 +76,9 @@ export function RegisterForm() {
       toast.error(error.message ?? "Could not create the account");
       return;
     }
+
+    // Store the API JWT before navigating, so the navbar knows the user.
+    await storeApiToken();
 
     toast.success("Account created");
     // The dashboards come later - home for now.
