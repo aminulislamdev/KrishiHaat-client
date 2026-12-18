@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { io } from "next/cache";
 import { Globe, Leaf, Mail, MapPin, Phone } from "lucide-react";
 import { CROP_CATEGORIES } from "@/lib/constants";
 
@@ -107,8 +109,18 @@ export function Footer() {
       </div>
 
       <div className="border-t border-border px-4 py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} KrishiHaat. All rights reserved.
+        {/* The year is request-time data, so it streams in a tiny boundary
+            instead of blocking the prerender of every page. */}
+        <Suspense fallback="© KrishiHaat. All rights reserved.">
+          <CopyrightYear />
+        </Suspense>
       </div>
     </footer>
   );
+}
+
+// Reads the current year at request time (io() is required by Cache Components).
+async function CopyrightYear() {
+  await io();
+  return <>© {new Date().getFullYear()} KrishiHaat. All rights reserved.</>;
 }
