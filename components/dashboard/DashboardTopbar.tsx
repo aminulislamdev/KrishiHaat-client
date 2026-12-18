@@ -1,0 +1,62 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ExternalLink } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { authClient } from "@/lib/auth-client";
+
+// Page titles for the top bar.
+const TITLE_BY_PATH: Record<string, string> = {
+  "/dashboard/user": "Customer Overview",
+  "/dashboard/operator": "Operator Overview",
+  "/dashboard/admin": "Admin Overview",
+  "/dashboard/profile": "Profile Settings",
+};
+
+// Top bar of the dashboard: menu trigger, page title,
+// market link and the signed-in profile with a role badge.
+export function DashboardTopbar() {
+  const pathname = usePathname();
+  const { data: session } = authClient.useSession();
+
+  const user = session?.user;
+  const title = TITLE_BY_PATH[pathname] ?? "Dashboard";
+  const initial = (user?.name ?? "U").charAt(0).toUpperCase();
+
+  return (
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <SidebarTrigger />
+        <h1 className="truncate font-heading text-lg sm:text-xl">{title}</h1>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <Link
+          href="/batches"
+          className="hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:flex"
+        >
+          Browse Market <ExternalLink className="size-3.5" />
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <Avatar>
+            {user?.image ? <AvatarImage src={user.image} alt={user.name ?? "Profile"} /> : null}
+            <AvatarFallback>{initial}</AvatarFallback>
+          </Avatar>
+
+          <div className="hidden min-w-0 sm:block">
+            <p className="truncate text-sm leading-tight font-medium">{user?.name ?? "User"}</p>
+            <p className="truncate text-xs leading-tight text-muted-foreground">{user?.email}</p>
+          </div>
+
+          <Badge variant="secondary" className="hidden capitalize md:inline-flex">
+            {user?.role ?? "user"}
+          </Badge>
+        </div>
+      </div>
+    </header>
+  );
+}
