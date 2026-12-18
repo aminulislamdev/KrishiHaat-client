@@ -1,16 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Leaf, LogOut, Menu, X } from "lucide-react";
 import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { clearToken, getToken } from "@/lib/auth-client";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { authClient, clearToken } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { getMe, type UserProfile } from "@/lib/api/users";
-import Image from "next/image";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -25,32 +31,44 @@ const DASHBOARD_BY_ROLE: Record<string, string> = {
   admin: "/dashboard/admin",
 };
 
-function NavbarContent({ pathname }: { pathname: string }) {
-  const [user, setUser] = useState<UserProfile | null>(null);
+export function Navbar() {
+  const pathname = usePathname();
+  const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
-  // Load the profile when a token is stored.
-  // The JWT is our client-side identity until the BetterAuth session route exists.
-  useEffect(() => {
-    const token = getToken();
-    if (!token) return;
+  // BetterAuth session.
+  // The hook updates its own store after sign in / sign out,
+  // so the navbar changes without a page refresh.
+  const { data: session, isPending } = authClient.useSession();
 
-    getMe(token)
-      .then(setUser)
-      .catch(() => clearToken()); // expired or invalid -> forget it
-  }, []);
+  const user = session?.user;
+  const dashboardHref = DASHBOARD_BY_ROLE[user?.role ?? "user"] ?? "/dashboard/user";
+  const initial = (user?.name ?? "U").charAt(0).toUpperCase();
 
-  const handleLogout = () => {
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+
+    // This ends the BetterAuth session on the server (cookie cleared).
+    const { error } = await authClient.signOut();
+    setIsSigningOut(false);
+
+    if (error) {
+      toast.error(error.message ?? "Could not sign out");
+      return;
+    }
+
+    // The Express API token is useless without the session - forget it too.
     clearToken();
-    setUser(null);
-    toast.success("Logged out");
+
+    toast.success("Signed out");
+    setIsMenuOpen(false);
+    // Refresh server components as well, so nothing keeps the old session.
+    router.refresh();
   };
 
   // "/" only matches exactly; other links match their sub-pages too.
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-
-  const dashboardHref = DASHBOARD_BY_ROLE[user?.role ?? "user"] ?? "/dashboard/user";
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur">
@@ -81,48 +99,47 @@ function NavbarContent({ pathname }: { pathname: string }) {
 
         {/* Desktop auth area */}
         <div className="hidden items-center gap-2 md:flex">
-          {user ? (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsDropdownOpen((open) => !open)}
-                className="flex items-center gap-2 rounded-full border border-border bg-card p-1 pr-3"
-              >
-                {user.image ? (
-                  <Image src={user.image} alt={user.name ?? "Profile"} className="size-8 rounded-full object-cover" />
-                ) : (
-                  <span className="flex size-8 items-center justify-center rounded-full bg-secondary text-sm font-semibold">
-                    {(user.name ?? "U").charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <span className="text-sm font-medium">{user.name ?? "Profile"}</span>
-              </button>
+          {isPending ? (
+            // Loading: keep the space so nothing flickers between states.
+            <div className="size-9 animate-pulse rounded-full bg-muted" aria-label="Loading user" />
+          ) : user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                <span className="flex items-center gap-2 rounded-full border border-border bg-card p-1 pr-3">
+                  <Avatar>
+                    {user.image ? (
+                      <AvatarImage src={user.image} alt={user.name ?? "Profile"} />
+                    ) : null}
+                    <AvatarFallback>{initial}</AvatarFallback>
+                  </Avatar>
+                  <span className="max-w-28 truncate text-sm font-medium">{user.name}</span>
+                </span>
+              </DropdownMenuTrigger>
 
-              {isDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-popover p-2 shadow-lg">
-                  <div className="border-b border-border px-2 pb-2">
-                    <p className="text-sm font-medium">{user.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                    <Badge variant="secondary" className="mt-1 capitalize">
-                      {user.role ?? "user"}
-                    </Badge>
-                  </div>
-                  <Link
-                    href={dashboardHref}
-                    className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted"
-                  >
-                    <LayoutDashboard className="size-4" /> Dashboard
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-destructive hover:bg-muted"
-                  >
-                    <LogOut className="size-4" /> Logout
-                  </button>
+              <DropdownMenuContent align="end" className="w-56">
+                <div className="flex flex-col gap-1 px-1.5 py-1.5">
+                  <span className="truncate text-sm font-medium">{user.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                  <Badge variant="secondary" className="w-fit capitalize">
+                    {user.role ?? "user"}
+                  </Badge>
                 </div>
-              )}
-            </div>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem onClick={() => router.push(dashboardHref)}>
+                  <LayoutDashboard /> Dashboard
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={isSigningOut}
+                  onClick={handleSignOut}
+                >
+                  <LogOut /> {isSigningOut ? "Signing out..." : "Sign Out"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             <>
               <Link href="/login" className={cn(buttonVariants({ variant: "ghost" }))}>
@@ -166,33 +183,48 @@ function NavbarContent({ pathname }: { pathname: string }) {
           </ul>
 
           <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
-            {user ? (
+            {isPending ? (
+              <div className="h-16 animate-pulse rounded-xl bg-muted" aria-label="Loading user" />
+            ) : user ? (
               <>
-                <div className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-secondary text-sm font-semibold">
-                    {(user.name ?? "U").charAt(0).toUpperCase()}
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium">{user.name}</p>
+                <div className="flex items-center gap-3">
+                  <Avatar>
+                    {user.image ? (
+                      <AvatarImage src={user.image} alt={user.name ?? "Profile"} />
+                    ) : null}
+                    <AvatarFallback>{initial}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{user.name}</p>
                     <Badge variant="secondary" className="capitalize">
                       {user.role ?? "user"}
                     </Badge>
                   </div>
                 </div>
-                <Link href={dashboardHref} className={cn(buttonVariants({ variant: "outline" }), "w-full")}>
+
+                <Link
+                  href={dashboardHref}
+                  onClick={() => setIsMenuOpen(false)}
+                  className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+                >
                   Dashboard
                 </Link>
+
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
                   className={cn(buttonVariants({ variant: "ghost" }), "w-full text-destructive")}
                 >
-                  Logout
+                  {isSigningOut ? "Signing out..." : "Sign Out"}
                 </button>
               </>
             ) : (
               <>
-                <Link href="/login" className={cn(buttonVariants({ variant: "outline" }), "w-full")}>
+                <Link
+                  href="/login"
+                  className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+                >
                   Login
                 </Link>
                 <Link href="/register" className={cn(buttonVariants(), "w-full")}>
@@ -205,11 +237,4 @@ function NavbarContent({ pathname }: { pathname: string }) {
       )}
     </header>
   );
-}
-
-export function Navbar() {
-  const pathname = usePathname();
-
-  // Remount the menu state when the route changes, without setting state in an effect.
-  return <NavbarContent key={pathname} pathname={pathname} />;
 }
