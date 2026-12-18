@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
-import { Footer } from "@/components/shared/Footer";
-import { Navbar } from "@/components/shared/Navbar";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,6 +25,9 @@ export const metadata: Metadata = {
     "Pre-order this season's harvest straight from verified farmer groups in Bangladesh.",
 };
 
+// The root layout only owns the document shell.
+// Public pages add navbar/footer in app/(public)/layout.tsx,
+// the dashboard adds its sidebar in app/dashboard/layout.tsx.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -34,9 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        {children}
         {/* sonner shows every success/error toast */}
         <Toaster richColors position="top-right" />
       </body>
