@@ -11,10 +11,14 @@ if (process.env.NODE_ENV !== "production") {
   globalForMongo.mongoClient = mongoClient;
 }
 
+// Must match DB_NAME in the Express API (API/src/config/db.ts),
+// so both apps read and write the same database.
+const DB_NAME = "krishihat";
+
 // BetterAuth stores users in the same MongoDB the Express API reads.
 // It runs inside Next.js, and the Express API only verifies the JWT.
 export const auth = betterAuth({
-  database: mongodbAdapter(mongoClient.db()),
+  database: mongodbAdapter(mongoClient.db(DB_NAME)),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: [process.env.BETTER_AUTH_URL ?? "http://localhost:3000"],
