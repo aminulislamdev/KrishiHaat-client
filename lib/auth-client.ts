@@ -10,11 +10,12 @@ export const authClient = createAuthClient({
     inferAdditionalFields({
       user: {
         role: { type: "string" },
-        phone: { type: "string" },
-        district: { type: "string" },
-        address: { type: "string" },
-        farmName: { type: "string" },
-        isVerified: { type: "boolean" },
+        phone: { type: "string", required: false },
+        district: { type: "string", required: false },
+        address: { type: "string", required: false },
+        farmName: { type: "string", required: false },
+        // Never accepted from the client - only an admin sets this.
+        isVerified: { type: "boolean", input: false },
       },
     }),
   ],
