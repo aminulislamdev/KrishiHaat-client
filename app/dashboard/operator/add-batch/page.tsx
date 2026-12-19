@@ -39,6 +39,7 @@ export default function AddBatchPage() {
 
   // If an admin verifies the account while this tab is open,
   // re-check the profile when the user comes back to the tab.
+  // visibilitychange also covers mobile and tab switching.
   useEffect(() => {
     const token = getToken();
     if (!token) return;
@@ -52,7 +53,11 @@ export default function AddBatchPage() {
     };
 
     window.addEventListener("focus", refreshProfile);
-    return () => window.removeEventListener("focus", refreshProfile);
+    document.addEventListener("visibilitychange", refreshProfile);
+    return () => {
+      window.removeEventListener("focus", refreshProfile);
+      document.removeEventListener("visibilitychange", refreshProfile);
+    };
   }, []);
 
   return (
@@ -83,14 +88,9 @@ export default function AddBatchPage() {
           {/* The notice stays on top; the form below stays visible but disabled. */}
           {profile && !profile.isVerified && <VerificationBanner />}
 
-          {crops.length === 0 ? (
-            <EmptyState
-              title="No crops available yet"
-              description="An admin must add the crop master list before you can create a batch."
-            />
-          ) : (
-            <BatchForm crops={crops} isVerified={Boolean(profile?.isVerified)} />
-          )}
+          {/* The form is always shown once the profile is loaded, even without
+              crops - otherwise a verified operator would see nothing. */}
+          <BatchForm crops={crops} isVerified={Boolean(profile?.isVerified)} />
         </>
       )}
     </div>

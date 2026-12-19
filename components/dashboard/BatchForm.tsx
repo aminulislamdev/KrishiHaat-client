@@ -129,6 +129,12 @@ export function BatchForm({ crops, isVerified }: { crops: Crop[]; isVerified: bo
               ))}
             </Select>
             {errors.cropId && <p className="text-xs text-destructive">{errors.cropId.message}</p>}
+            {crops.length === 0 && (
+              <p className="text-xs text-warning">
+                No crops are available yet. An admin must add crops before you can publish a
+                batch.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1">
