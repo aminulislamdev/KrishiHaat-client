@@ -20,6 +20,11 @@ const TITLE_BY_PATH: Record<string, string> = {
   "/dashboard/profile": "Profile Settings",
 };
 
+// Titles for dynamic routes (matched by prefix, longest first).
+const TITLE_BY_PREFIX: Array<[string, string]> = [
+  ["/dashboard/operator/my-batches/", "Batch Buyer List"],
+];
+
 // Top bar of the dashboard: menu trigger, page title,
 // market link and the signed-in profile with a role badge.
 export function DashboardTopbar() {
@@ -27,7 +32,10 @@ export function DashboardTopbar() {
   const { data: session } = authClient.useSession();
 
   const user = session?.user;
-  const title = TITLE_BY_PATH[pathname] ?? "Dashboard";
+  const title =
+    TITLE_BY_PATH[pathname] ??
+    TITLE_BY_PREFIX.find(([prefix]) => pathname.startsWith(prefix))?.[1] ??
+    "Dashboard";
   const initial = (user?.name ?? "U").charAt(0).toUpperCase();
 
   return (
