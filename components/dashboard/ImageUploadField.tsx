@@ -75,7 +75,16 @@ export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
     return (
       <div className="relative overflow-hidden rounded-xl border border-border">
         {/* Plain img: the preview URL can come from any external host. */}
-        <Image src={value} alt="Harvest preview" className="aspect-4/3 w-full object-cover" />
+        {/* unoptimized: the preview can come from any external host, so we
+            skip the image optimizer (which would need a remotePatterns entry). */}
+        <Image
+          src={value}
+          alt="Harvest preview"
+          width={800}
+          height={600}
+          unoptimized
+          className="aspect-4/3 w-full object-cover"
+        />
         <button
           type="button"
           onClick={() => onChange("")}
