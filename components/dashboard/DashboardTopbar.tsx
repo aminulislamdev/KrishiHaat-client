@@ -14,6 +14,8 @@ const TITLE_BY_PATH: Record<string, string> = {
   "/dashboard/user/orders": "My Orders",
   "/dashboard/user/payments": "Payment History",
   "/dashboard/operator": "Operator Overview",
+  "/dashboard/operator/add-batch": "Add Harvest Batch",
+  "/dashboard/operator/my-batches": "My Harvest Batches",
   "/dashboard/admin": "Admin Overview",
   "/dashboard/profile": "Profile Settings",
 };
