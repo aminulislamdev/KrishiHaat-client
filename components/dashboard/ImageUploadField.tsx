@@ -19,10 +19,20 @@ type ImgbbResponse = {
 type ImageUploadFieldProps = {
   value: string;
   onChange: (url: string) => void;
+  // Optional overrides so the same box works for batches, crops and profiles.
+  id?: string;
+  label?: string;
+  alt?: string;
 };
 
 // One image upload box: choose a file, upload it, show a preview.
-export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
+export function ImageUploadField({
+  value,
+  onChange,
+  id = "harvest-photo",
+  label = "Click to upload harvest photo",
+  alt = "Harvest preview",
+}: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -79,7 +89,7 @@ export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
             skip the image optimizer (which would need a remotePatterns entry). */}
         <Image
           src={value}
-          alt="Harvest preview"
+          alt={alt}
           width={800}
           height={600}
           unoptimized
@@ -101,14 +111,14 @@ export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
     <div className="rounded-xl border border-dashed border-border bg-background">
       <input
         ref={inputRef}
-        id="harvest-photo"
+        id={id}
         type="file"
         accept="image/*"
         onChange={handleFile}
         className="sr-only"
       />
       <label
-        htmlFor="harvest-photo"
+        htmlFor={id}
         className="flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground hover:bg-muted/50"
       >
         {isUploading ? (
@@ -116,7 +126,7 @@ export function ImageUploadField({ value, onChange }: ImageUploadFieldProps) {
         ) : (
           <ImagePlus className="size-6" />
         )}
-        {isUploading ? "Uploading..." : "Click to upload harvest photo"}
+        {isUploading ? "Uploading..." : label}
         <span className="text-xs">JPG or PNG, 4:3 landscape recommended (max 5 MB)</span>
       </label>
     </div>
