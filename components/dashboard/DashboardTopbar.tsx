@@ -11,6 +11,8 @@ import { authClient } from "@/lib/auth-client";
 // Page titles for the top bar.
 const TITLE_BY_PATH: Record<string, string> = {
   "/dashboard/user": "Customer Overview",
+  "/dashboard/user/orders": "My Orders",
+  "/dashboard/user/payments": "Payment History",
   "/dashboard/operator": "Operator Overview",
   "/dashboard/admin": "Admin Overview",
   "/dashboard/profile": "Profile Settings",
