@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Leaf, LogOut, Menu, X } from "lucide-react";
@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient, clearToken } from "@/lib/auth-client";
+import { authClient, clearToken, SESSION_UPDATED_EVENT } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -40,7 +40,15 @@ export function Navbar() {
   // BetterAuth session.
   // The hook updates its own store after sign in / sign out,
   // so the navbar changes without a page refresh.
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending, refetch } = authClient.useSession();
+
+  // A profile save updates the session on the server, but useSession()
+  // keeps its own store - refetch when the profile page announces it.
+  useEffect(() => {
+    const refresh = () => void refetch();
+    window.addEventListener(SESSION_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(SESSION_UPDATED_EVENT, refresh);
+  }, [refetch]);
 
   const user = session?.user;
   const dashboardHref = DASHBOARD_BY_ROLE[user?.role ?? "user"] ?? "/dashboard/user";

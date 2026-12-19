@@ -1,12 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { authClient } from "@/lib/auth-client";
+import { authClient, SESSION_UPDATED_EVENT } from "@/lib/auth-client";
 
 // Page titles for the top bar.
 const TITLE_BY_PATH: Record<string, string> = {
@@ -33,7 +34,15 @@ const TITLE_BY_PREFIX: Array<[string, string]> = [
 // market link and the signed-in profile with a role badge.
 export function DashboardTopbar() {
   const pathname = usePathname();
-  const { data: session } = authClient.useSession();
+  const { data: session, refetch } = authClient.useSession();
+
+  // A profile save updates the session on the server, but useSession()
+  // keeps its own store - refetch when the profile page announces it.
+  useEffect(() => {
+    const refresh = () => void refetch();
+    window.addEventListener(SESSION_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(SESSION_UPDATED_EVENT, refresh);
+  }, [refetch]);
 
   const user = session?.user;
   const title =

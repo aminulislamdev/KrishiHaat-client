@@ -54,3 +54,16 @@ export const storeApiToken = async (): Promise<boolean> => {
   setToken(data.token);
   return true;
 };
+
+// The navbar and dashboard topbar read the session through useSession().
+// That hook keeps its own store, so a plain getSession() does not update it;
+// components listening for this event refetch after a profile save.
+export const SESSION_UPDATED_EVENT = "krishihat:session-updated";
+
+// Pull fresh session data, then tell the subscribed components to refetch.
+export const refreshSession = async (): Promise<void> => {
+  await authClient.getSession();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(SESSION_UPDATED_EVENT));
+  }
+};
