@@ -46,6 +46,9 @@ export const apiFetch = async <T>(path: string, options: ApiFetchOptions = {}): 
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    // Profile and auth data change on the server (e.g. operator verification),
+    // so a GET must never be answered from the browser cache.
+    cache: method === "GET" ? "no-store" : undefined,
   });
 
   // Our API always answers with JSON - even errors - so we read it once.
