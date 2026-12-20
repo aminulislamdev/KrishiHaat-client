@@ -16,7 +16,14 @@ const formatHarvestDate = (value?: string) => {
 
 // One harvest batch, used on the home page and the batches page.
 // h-full keeps every card in a grid row the same height.
-export function BatchCard({ batch }: { batch: Batch }) {
+// harvestLabel is optional: the home page passes "Today"/"Tomorrow".
+export function BatchCard({
+  batch,
+  harvestLabel,
+}: {
+  batch: Batch;
+  harvestLabel?: string;
+}) {
   const isSoldOut = (batch.availableKg ?? 0) === 0;
 
   return (
@@ -28,6 +35,8 @@ export function BatchCard({ batch }: { batch: Batch }) {
           <Image
             src={batch.image}
             alt={batch.title ?? "Harvest batch"}
+            width={800}
+            height={600}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
@@ -57,7 +66,7 @@ export function BatchCard({ batch }: { batch: Batch }) {
           </span>
           <span className="inline-flex items-center gap-1">
             <CalendarDays className="size-3.5" />
-            {formatHarvestDate(batch.harvestDate)}
+            {harvestLabel ?? formatHarvestDate(batch.harvestDate)}
           </span>
           <span className="inline-flex items-center gap-1">
             <Scale className="size-3.5" />

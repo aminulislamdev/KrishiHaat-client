@@ -23,7 +23,8 @@ export function BatchesBrowser() {
   const search = searchParams.get("search") ?? "";
   const category = searchParams.get("category") ?? "";
   const district = searchParams.get("district") ?? "";
-  const sort = searchParams.get("sort") ?? "harvest-soonest";
+  // The newest sort is the default, so the URL can stay clean without it.
+  const sort = searchParams.get("sort") ?? "newest";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
   const [result, setResult] = useState<BatchesResult | null>(null);

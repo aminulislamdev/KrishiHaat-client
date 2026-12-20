@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { format } from "date-fns";
 import { motion } from "motion/react";
 import { BatchCard } from "@/components/shared/BatchCard";
 import { Button } from "@/components/shared/Button";
@@ -9,7 +10,54 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { SkeletonCard } from "@/components/shared/SkeletonCard";
 import { getBatches, type Batch } from "@/lib/api/batches";
 
-// Latest open harvests for the home page - real API data, limit 6.
+const DAY = 24 * 60 * 60 * 1000;
+
+// Midnight of a date, so two batches on the same day compare equal.
+const startOfDay = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+// 0 = today, 1 = tomorrow, negative = already past.
+// A missing or broken date goes to the end instead of crashing.
+const dayOffset = (value?: string): number => {
+  if (!value) return Number.POSITIVE_INFINITY;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return Number.POSITIVE_INFINITY;
+  return Math.round((startOfDay(date) - startOfDay(new Date())) / DAY);
+};
+
+// The home shows six: up to five from today, one from tomorrow,
+// then the next upcoming days fill any gap.
+const pickHomeBatches = (all: Batch[]): Batch[] => {
+  const today = all.filter((batch) => dayOffset(batch.harvestDate) === 0).slice(0, 5);
+  const tomorrow = all.filter((batch) => dayOffset(batch.harvestDate) === 1).slice(0, 1);
+  const picked = [...today, ...tomorrow];
+
+  if (picked.length < 6) {
+    const used = new Set(picked.map((batch) => batch._id));
+    const upcoming = all
+      .filter((batch) => !used.has(batch._id))
+      .sort(
+        (a, b) =>
+          new Date(a.harvestDate ?? 0).getTime() - new Date(b.harvestDate ?? 0).getTime()
+      );
+    picked.push(...upcoming.slice(0, 6 - picked.length));
+  }
+
+  return picked;
+};
+
+// A short human label for the card ("Today", "Tomorrow", or a date).
+const harvestLabel = (value?: string): string => {
+  const offset = dayOffset(value);
+  if (offset === 0) return "Today";
+  if (offset === 1) return "Tomorrow";
+  if (!value) return "Date to be announced";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date to be announced";
+  return format(date, offset > 1 ? "d MMM" : "d MMM yyyy");
+};
+
+// Open harvests for the home page - real API data, grouped by harvest date.
 export function OpenBatches() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -21,8 +69,10 @@ export function OpenBatches() {
 
     const load = async () => {
       try {
-        const result = await getBatches({ limit: 6 });
-        if (!isCancelled) setBatches(result.batches);
+        // One page holds every open batch; grouping happens here because
+        // the public API has no "harvest day" filter.
+        const result = await getBatches({ sort: "harvest-soonest", limit: 50 });
+        if (!isCancelled) setBatches(pickHomeBatches(result.batches));
       } catch (err) {
         if (!isCancelled) setError(err instanceof Error ? err.message : "Could not load harvests");
       } finally {
@@ -88,7 +138,7 @@ export function OpenBatches() {
               transition={{ duration: 0.35, delay: index * 0.05 }}
               className="h-full"
             >
-              <BatchCard batch={batch} />
+              <BatchCard batch={batch} harvestLabel={harvestLabel(batch.harvestDate)} />
             </motion.div>
           ))}
         </div>

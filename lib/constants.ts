@@ -42,6 +42,7 @@ export const PAYMENT_RECORD_STATUSES = ["VALID", "FAILED", "CANCELLED"] as const
 
 // Options for the batches page sort dropdown.
 export const BATCH_SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
   { value: "harvest-soonest", label: "Harvest Date: Soonest" },
   { value: "price-asc", label: "Price: Low to High" },
   { value: "price-desc", label: "Price: High to Low" },

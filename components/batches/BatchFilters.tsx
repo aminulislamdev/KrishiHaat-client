@@ -40,7 +40,8 @@ export function BatchFilters({
     onFilterChange({ search: searchText.trim() });
   };
 
-  const hasFilters = Boolean(search || category || district || sort);
+  // Sort is an ordering, not a filter: it does not make the list "filtered".
+  const hasFilters = Boolean(search || category || district);
 
   return (
     <div className="flex flex-col gap-4">
