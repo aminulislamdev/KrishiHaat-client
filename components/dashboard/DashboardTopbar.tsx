@@ -21,6 +21,7 @@ const TITLE_BY_PATH: Record<string, string> = {
   "/dashboard/admin/crops": "Crop Management",
   "/dashboard/admin/users": "User Management",
   "/dashboard/admin/batches": "Batch Management",
+  "/dashboard/admin/orders": "Order Management",
   "/dashboard/admin/transactions": "Transactions",
   "/dashboard/profile": "Profile Settings",
 };
@@ -28,6 +29,7 @@ const TITLE_BY_PATH: Record<string, string> = {
 // Titles for dynamic routes (matched by prefix, longest first).
 const TITLE_BY_PREFIX: Array<[string, string]> = [
   ["/dashboard/operator/my-batches/", "Batch Buyer List"],
+  ["/dashboard/admin/orders/", "Order Details"],
 ];
 
 // Top bar of the dashboard: menu trigger, page title,

@@ -56,6 +56,7 @@ const MENU_BY_ROLE: Record<string, MenuItem[]> = {
     { href: "/dashboard/admin/crops", label: "Crops", icon: Sprout },
     { href: "/dashboard/admin/users", label: "Users", icon: Users },
     { href: "/dashboard/admin/batches", label: "Batches", icon: Package },
+    { href: "/dashboard/admin/orders", label: "Orders", icon: ShoppingBag },
     { href: "/dashboard/admin/transactions", label: "Transactions", icon: Receipt },
     { href: "/dashboard/profile", label: "Profile", icon: User },
   ],
