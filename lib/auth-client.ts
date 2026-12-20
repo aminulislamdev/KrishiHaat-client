@@ -1,11 +1,17 @@
 import { createAuthClient } from "better-auth/react";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 
+// Same origin in the browser. The env value covers SSR and the build,
+// and the deployed web URL is the safe fallback when nothing is set.
+const authBaseURL =
+  process.env.NEXT_PUBLIC_BETTER_AUTH_URL ??
+  (typeof window !== "undefined" ? window.location.origin : "https://krishihaat-c.vercel.app");
+
 // BetterAuth client for the Next.js app.
 // The additionalFields tell TypeScript about our extra user fields
 // (the same ones the server stores in MongoDB).
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_BETTER_AUTH_URL ?? "http://localhost:3000",
+  baseURL: authBaseURL,
   plugins: [
     inferAdditionalFields({
       user: {

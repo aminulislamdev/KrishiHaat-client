@@ -15,13 +15,30 @@ if (process.env.NODE_ENV !== "production") {
 // so both apps read and write the same database.
 const DB_NAME = "krishihat";
 
+// The deployed web app. Always trusted, whatever BETTER_AUTH_URL says.
+const PRODUCTION_WEB_URL = "https://krishihaat-c.vercel.app";
+
+// Origins BetterAuth accepts for auth requests (login, signup, reset...).
+// localhost is only trusted outside production, so a deployed build
+// never accepts requests from a developer machine.
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      process.env.BETTER_AUTH_URL,
+      process.env.NEXT_PUBLIC_BETTER_AUTH_URL,
+      PRODUCTION_WEB_URL,
+      process.env.NODE_ENV !== "production" ? "http://localhost:3000" : undefined,
+    ].filter((origin): origin is string => Boolean(origin))
+  )
+);
+
 // BetterAuth stores users in the same MongoDB the Express API reads.
 // It runs inside Next.js, and the Express API only verifies the JWT.
 export const auth = betterAuth({
   database: mongodbAdapter(mongoClient.db(DB_NAME)),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
-  trustedOrigins: [process.env.BETTER_AUTH_URL ?? "http://localhost:3000"],
+  trustedOrigins,
   emailAndPassword: {
     enabled: true,
     // BetterAuth needs a way to deliver the reset link. No mail provider is

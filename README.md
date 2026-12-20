@@ -154,10 +154,27 @@ The result pages are guarded for logged-in buyers. Operators and admins get a cl
 
 ## Deployment
 
-- The docs target Vercel for this app and a separate host for the API.
-- Set every environment variable in the hosting dashboard, including `NEXT_PUBLIC_API_URL` pointing at the deployed API.
-- Add the deployed domain to BetterAuth `trustedOrigins` (`web/lib/auth.ts`) and to the API's `CLIENT_URL`.
+Production: **https://krishihaat-c.vercel.app** (this app) with the API at **https://krishi-s.vercel.app**.
+
+- Deploy on Vercel as a standard Next.js project.
+- Set every environment variable in the Vercel dashboard. The local `web/.env` keeps localhost values for development; Vercel values replace them in production.
+- BetterAuth trusts the deployed URL in code (`web/lib/auth.ts`), and localhost only outside production.
+- The API's `CLIENT_URL` must be `https://krishihaat-c.vercel.app` so CORS and Stripe return URLs point here.
 - Keep `MONGODB_URI`, `BETTER_AUTH_SECRET` and `JWT_SECRET` server-side only.
+
+Vercel environment variables for the web project:
+
+| Variable | Value / source |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | `https://krishi-s.vercel.app/api` |
+| `NEXT_PUBLIC_BETTER_AUTH_URL` | `https://krishihaat-c.vercel.app` |
+| `BETTER_AUTH_URL` | `https://krishihaat-c.vercel.app` |
+| `BETTER_AUTH_SECRET` | Secret, identical to the API project |
+| `JWT_SECRET` | Secret, identical to the API project |
+| `MONGODB_URI` | Atlas connection string (secret) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional, for Google login |
+
+Google OAuth (if used) needs `https://krishihaat-c.vercel.app/api/auth/callback/google` as an authorized redirect URI.
 
 ## Known limitations
 
