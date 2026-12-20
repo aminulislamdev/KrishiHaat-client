@@ -15,6 +15,7 @@ import type { Crop } from "@/lib/api/crops";
 import { getToken } from "@/lib/auth-client";
 import { DISTRICTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { AiDescriptionWriter } from "./AiDescriptionWriter";
 import { ImageUploadField } from "./ImageUploadField";
 
 // Numbers arrive as text from the inputs, so we validate them as text.
@@ -56,6 +57,10 @@ export function BatchForm({ crops, isVerified }: { crops: Crop[]; isVerified: bo
   } = useForm<BatchValues>({ defaultValues: { image: "" } });
 
   const imageUrl = watch("image") ?? "";
+  const cropId = watch("cropId") ?? "";
+  const district = watch("district") ?? "";
+  // The AI endpoint takes the crop's name, so look it up from the selection.
+  const cropName = crops.find((crop) => crop._id === cropId)?.name ?? "";
 
   const onSubmit = async (values: BatchValues) => {
     // The button is disabled too, but this guard keeps the rule in one place.
@@ -168,6 +173,15 @@ export function BatchForm({ crops, isVerified }: { crops: Crop[]; isVerified: bo
             <p className="text-xs text-destructive">{errors.description.message}</p>
           )}
         </div>
+
+        {/* AI helper: drafts the description from the crop, district and keywords. */}
+        <AiDescriptionWriter
+          cropName={cropName}
+          district={district}
+          onGenerated={(text) =>
+            setValue("description", text, { shouldValidate: true, shouldDirty: true })
+          }
+        />
 
         {/* Image upload (or a URL when the upload service is unavailable) */}
         <div className="flex flex-col gap-2">

@@ -17,6 +17,7 @@ function XLogo({ className }: { className?: string }) {
 const QUICK_LINKS = [
   { href: "/", label: "Home" },
   { href: "/batches", label: "Harvest Batches" },
+  { href: "/ai-assistant", label: "AI Assistant" },
   { href: "/about", label: "About" },
 ];
 
