@@ -74,7 +74,13 @@ export function CropsTable({ crops, onEdit, onToggleActive, onDelete }: CropsTab
                   <div className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary">
                       {crop.image ? (
-                        <Image src={crop.image} alt="" className="size-full object-cover" />
+                        <Image
+                          src={crop.image}
+                          alt=""
+                          width={36}
+                          height={36}
+                          className="size-full object-cover"
+                        />
                       ) : (
                         <Sprout className="size-4" />
                       )}
@@ -102,7 +108,13 @@ export function CropsTable({ crops, onEdit, onToggleActive, onDelete }: CropsTab
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary">
                   {crop.image ? (
-                    <Image src={crop.image} alt="" className="size-full object-cover" />
+                    <Image
+                      src={crop.image}
+                      alt=""
+                      width={36}
+                      height={36}
+                      className="size-full object-cover"
+                    />
                   ) : (
                     <Sprout className="size-4" />
                   )}

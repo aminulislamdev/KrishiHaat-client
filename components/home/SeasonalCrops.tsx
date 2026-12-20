@@ -72,7 +72,13 @@ export function SeasonalCrops() {
             >
               <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary">
                 {crop.image ? (
-                  <Image src={crop.image} alt={crop.name} className="size-full object-cover" />
+                  <Image
+                    src={crop.image}
+                    alt={crop.name}
+                    width={48}
+                    height={48}
+                    className="size-full object-cover"
+                  />
                 ) : (
                   <Sprout className="size-5" />
                 )}

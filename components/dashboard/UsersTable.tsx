@@ -103,7 +103,13 @@ export function UsersTable({ users, onToggleVerification, updatingId }: UsersTab
                   <div className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold">
                       {user.image ? (
-                        <Image src={user.image} alt="" className="size-full object-cover" />
+                        <Image
+                          src={user.image}
+                          alt=""
+                          width={36}
+                          height={36}
+                          className="size-full object-cover"
+                        />
                       ) : (
                         (user.name ?? "U").charAt(0).toUpperCase()
                       )}
