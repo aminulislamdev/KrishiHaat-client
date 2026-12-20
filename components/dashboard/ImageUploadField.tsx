@@ -4,17 +4,8 @@ import { useRef, useState } from "react";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import Image from "next/image";
-
-// The ImgBB key is a NEXT_PUBLIC_ value because the upload
-// happens in the browser, not on our server.
-const IMGBB_KEY = process.env.NEXT_PUBLIC_IMGBB_API_KEY;
-
-// Only the fields we use from the ImgBB response.
-type ImgbbResponse = {
-  success: boolean;
-  data?: { url: string };
-  error?: { message: string };
-};
+import { uploadImage } from "@/lib/api/uploads";
+import { getToken } from "@/lib/auth-client";
 
 type ImageUploadFieldProps = {
   value: string;
@@ -25,7 +16,16 @@ type ImageUploadFieldProps = {
   alt?: string;
 };
 
-// One image upload box: choose a file, upload it, show a preview.
+// Read the chosen file as a data URL, the format our upload API expects.
+const fileToDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read the file"));
+    reader.readAsDataURL(file);
+  });
+
+// One image upload box: choose a file, upload it through our API, show a preview.
 export function ImageUploadField({
   value,
   onChange,
@@ -35,15 +35,13 @@ export function ImageUploadField({
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  // Kept inline as well as in a toast, so the reason stays on screen.
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!IMGBB_KEY) {
-      toast.error("Image upload is not configured");
-      return;
-    }
     if (!file.type.startsWith("image/")) {
       toast.error("Please choose an image file");
       return;
@@ -53,26 +51,26 @@ export function ImageUploadField({
       return;
     }
 
+    const token = getToken();
+    if (!token) {
+      toast.error("Please log in again to upload an image.");
+      return;
+    }
+
     setIsUploading(true);
+    setUploadError(null);
     try {
-      // ImgBB accepts multipart form data with one "image" field.
-      const formData = new FormData();
-      formData.append("image", file);
+      // The browser sends the file to our API, and the API talks to ImgBB,
+      // so the ImgBB key is never in the browser.
+      const dataUrl = await fileToDataUrl(file);
+      const url = await uploadImage(token, dataUrl);
 
-      const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, {
-        method: "POST",
-        body: formData,
-      });
-      const data = (await response.json()) as ImgbbResponse;
-
-      if (!response.ok || !data.success || !data.data) {
-        throw new Error(data.error?.message ?? "Upload failed");
-      }
-
-      onChange(data.data.url);
+      onChange(url);
       toast.success("Image uploaded");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not upload the image");
+      const message = error instanceof Error ? error.message : "Could not upload the image";
+      setUploadError(message);
+      toast.error(message);
     } finally {
       setIsUploading(false);
       // Clear the input so the same file can be chosen again.
@@ -84,9 +82,8 @@ export function ImageUploadField({
   if (value) {
     return (
       <div className="relative overflow-hidden rounded-xl border border-border">
-        {/* Plain img: the preview URL can come from any external host. */}
         {/* unoptimized: the preview can come from any external host, so we
-            skip the image optimizer (which would need a remotePatterns entry). */}
+            skip the optimizer (it would need a remotePatterns entry). */}
         <Image
           src={value}
           alt={alt}
@@ -108,27 +105,36 @@ export function ImageUploadField({
   }
 
   return (
-    <div className="rounded-xl border border-dashed border-border bg-background">
-      <input
-        ref={inputRef}
-        id={id}
-        type="file"
-        accept="image/*"
-        onChange={handleFile}
-        className="sr-only"
-      />
-      <label
-        htmlFor={id}
-        className="flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground hover:bg-muted/50"
-      >
-        {isUploading ? (
-          <LoaderCircle className="size-6 animate-spin text-primary" />
-        ) : (
-          <ImagePlus className="size-6" />
-        )}
-        {isUploading ? "Uploading..." : label}
-        <span className="text-xs">JPG or PNG, 4:3 landscape recommended (max 5 MB)</span>
-      </label>
+    <div className="flex flex-col gap-1">
+      <div className="rounded-xl border border-dashed border-border bg-background">
+        <input
+          ref={inputRef}
+          id={id}
+          type="file"
+          accept="image/*"
+          onChange={handleFile}
+          disabled={isUploading}
+          className="sr-only"
+        />
+        <label
+          htmlFor={id}
+          className="flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground hover:bg-muted/50"
+        >
+          {isUploading ? (
+            <LoaderCircle className="size-6 animate-spin text-primary" />
+          ) : (
+            <ImagePlus className="size-6" />
+          )}
+          {isUploading ? "Uploading..." : label}
+          <span className="text-xs">JPG or PNG, 4:3 landscape recommended (max 5 MB)</span>
+        </label>
+      </div>
+
+      {uploadError && (
+        <p className="text-xs text-destructive" role="alert">
+          {uploadError}
+        </p>
+      )}
     </div>
   );
 }
