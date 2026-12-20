@@ -1,7 +1,7 @@
 // One place for every request to the Express API.
 // Components never call fetch directly: components -> src/api/*.ts -> apiFetch.
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "https://krishi-s.vercel.app/api";
 
 // A small error class so pages can react to the HTTP status
 // (for example: 401 means "log in again").
