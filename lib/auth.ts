@@ -22,7 +22,21 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: [process.env.BETTER_AUTH_URL ?? "http://localhost:3000"],
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // BetterAuth needs a way to deliver the reset link. No mail provider is
+    // configured in this project yet, so development prints the real link in
+    // the Next.js console. Production must plug in an email sender instead.
+    sendResetPassword: async ({ user, url }) => {
+      if (process.env.NODE_ENV === "production") {
+        console.warn(
+          `[auth] Password reset requested for ${user.email}, but no email provider is configured.`
+        );
+        return;
+      }
+      console.log(`[auth] Password reset for ${user.email}: ${url}`);
+    },
+  },
   socialProviders: {
     google: {
       // .env currently stores these as Google_Cloud_ID / Google_Cloud_SECRET,
