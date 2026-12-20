@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardTopbar } from "@/components/dashboard/DashboardTopbar";
@@ -13,6 +13,25 @@ import { dashboardFor } from "@/lib/constants";
 // Shared dashboard shell: guards every dashboard route
 // and renders the shadcn sidebar + top bar.
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // The shell reads usePathname(), which only exists at runtime.
+  // Suspense lets the route prerender a skeleton instead of blocking.
+  return (
+    <Suspense fallback={<DashboardShellSkeleton />}>
+      <DashboardShell>{children}</DashboardShell>
+    </Suspense>
+  );
+}
+
+function DashboardShellSkeleton() {
+  return (
+    <div className="flex w-full gap-4 p-4">
+      <Skeleton className="hidden h-96 w-64 md:block" />
+      <Skeleton className="h-96 flex-1" />
+    </div>
+  );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -44,12 +63,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Loading or not allowed (yet): skeleton only, never the login page.
   if (isPending || !session) {
-    return (
-      <div className="flex w-full gap-4 p-4">
-        <Skeleton className="hidden h-96 w-64 md:block" />
-        <Skeleton className="h-96 flex-1" />
-      </div>
-    );
+    return <DashboardShellSkeleton />;
   }
 
   const role = session.user.role ?? "user";

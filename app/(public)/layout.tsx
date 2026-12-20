@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Footer } from "@/components/shared/Footer";
 import { Navbar } from "@/components/shared/Navbar";
 
@@ -6,7 +7,11 @@ import { Navbar } from "@/components/shared/Navbar";
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Navbar />
+      {/* The navbar reads the pathname, which only exists at runtime.
+          Suspense keeps the page prerenderable with a header placeholder. */}
+      <Suspense fallback={<div className="h-16 border-b border-border bg-background" aria-hidden />}>
+        <Navbar />
+      </Suspense>
       <main className="flex-1">{children}</main>
       <Footer />
     </>

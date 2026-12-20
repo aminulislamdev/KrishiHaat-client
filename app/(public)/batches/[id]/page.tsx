@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BatchOverview } from "@/components/batches/BatchOverview";
 import { PreOrderForm } from "@/components/batches/PreOrderForm";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getBatchById, type Batch } from "@/lib/api/batches";
 import { ApiError } from "@/lib/apiFetch";
 
@@ -11,13 +13,39 @@ export const metadata: Metadata = {
   title: "Batch details - KrishiHaat",
 };
 
+// A placeholder shaped like the details page while the batch loads.
+function BatchDetailsSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="grid gap-10 lg:grid-cols-[1.6fr_1fr]">
+        <div className="flex flex-col gap-4">
+          <Skeleton className="aspect-16/10 w-full rounded-2xl" />
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-10 w-3/4" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
 // The batch is loaded on the server, so a missing batch can use
-// the real Not Found page and the first paint already has the data.
-export default async function BatchDetailsPage({
+// the real Not Found page. params and the API call are runtime data,
+// so they live behind Suspense (required by Cache Components).
+export default function BatchDetailsPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  return (
+    <Suspense fallback={<BatchDetailsSkeleton />}>
+      <BatchDetails params={params} />
+    </Suspense>
+  );
+}
+
+async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
   let batch: Batch | null = null;
