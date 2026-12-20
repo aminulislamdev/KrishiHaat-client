@@ -1,36 +1,171 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KrishiHaat Web
 
-## Getting Started
+The Next.js frontend for KrishiHaat, a farm-to-home harvest pre-order marketplace in Bangladesh. It renders the public marketplace and the buyer, operator and admin dashboards, and it owns identity through BetterAuth.
 
-First, run the development server:
+The Express backend lives in `../API` and owns all domain data, prices, stock and payment verification.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Features
+
+- Public marketplace: home, harvest listing with URL-driven search/filter/sort/pagination, batch details and pre-order form, about page, custom 404.
+- BetterAuth accounts: email/password registration and login, Google sign-in wiring, logout, session guards.
+- JWT bridge: the server exchanges a BetterAuth session for the API token.
+- Role-based dashboards for buyers, operators and admins.
+- Shared profile page with editing for every role.
+- AI harvest assistant chat and an AI batch description writer.
+- Stripe Checkout entry and the payment success, fail and cancel result pages.
+- Sonner toasts, loading skeletons, empty and error states everywhere.
+
+## Technology stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router) |
+| UI | React 19, Tailwind CSS 4, Base UI with shadcn-style primitives |
+| Language | TypeScript |
+| Auth | BetterAuth with the MongoDB adapter |
+| Forms | react-hook-form |
+| Data | Native `fetch` through a typed API layer |
+| Charts | Recharts (admin overview) |
+| Motion | Motion for React |
+| Dates | date-fns |
+| Icons | lucide-react |
+| Toasts | sonner |
+
+## Folder structure
+
+```text
+web/
+├── app/
+│   ├── (public)/            # pages with the marketing navbar/footer
+│   │   ├── page.tsx         # home
+│   │   ├── batches/         # list + [id] details
+│   │   ├── about/
+│   │   ├── ai-assistant/    # buyer AI chat
+│   │   ├── login/ register/ forgot-password/ reset-password/
+│   │   └── payment/         # success, fail, cancel
+│   ├── dashboard/           # sidebar + topbar shell, role guarded
+│   │   ├── user/ operator/ admin/ profile/
+│   ├── api/auth/[...all]/   # BetterAuth handler
+│   ├── api/token/           # session -> JWT bridge
+│   ├── error.tsx not-found.tsx layout.tsx globals.css
+├── components/
+│   ├── ai/ auth/ batches/ dashboard/ home/ payment/ shared/ ui/
+├── lib/
+│   ├── api/                 # one typed client per backend area
+│   ├── apiFetch.ts          # single fetch wrapper
+│   ├── auth.ts auth-client.ts api-token.ts constants.ts
+└── public/
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Installation and setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd web
+npm install
+# create web/.env (see below)
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open `http://localhost:3000`. The API must run separately, normally on `http://localhost:8000`.
 
-## Learn More
+## Environment variables
 
-To learn more about Next.js, take a look at the following resources:
+Only values the code reads are listed. Examples, not real credentials.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Scope | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Public | Express API base URL, for example `http://localhost:8000/api` |
+| `NEXT_PUBLIC_BETTER_AUTH_URL` | Public | This app's URL used by the auth client |
+| `BETTER_AUTH_URL` | Server | Base URL and trusted origin for BetterAuth |
+| `BETTER_AUTH_SECRET` | Server | BetterAuth signing secret |
+| `JWT_SECRET` | Server | Signs the API JWT in `/api/token` (must match the API) |
+| `MONGODB_URI` | Server | Database used by the BetterAuth adapter (never exposed) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Server | Google login (falls back to `Google_Cloud_ID` / `Google_Cloud_SECRET`) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Authentication flow
 
-## Deploy on Vercel
+1. A visitor registers or logs in through BetterAuth (`/api/auth/[...all]`).
+2. After login, `storeApiToken()` calls `GET /api/token`, which reads the BetterAuth session cookie and signs a 7-day HS256 JWT `{ email }` with `JWT_SECRET`.
+3. The JWT is kept in `localStorage` (`krishihat_token`) and sent as `Authorization: Bearer ...` to the Express API.
+4. The dashboard layout guards every `/dashboard/*` route with `authClient.useSession()`. Logged-out visitors go to `/login?redirect=...`; a role opening another role's area is redirected to its own dashboard. `/dashboard/profile` is shared.
+5. Signing out clears the BetterAuth session and the stored JWT.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Public pages and dashboard features
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Area | Pages |
+|---|---|
+| Public | `/` (hero, date-grouped open harvests, how it works, seasonal crops), `/batches` (search, category, district, sort, pagination), `/batches/[id]` (details + order form), `/about`, `/ai-assistant`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/payment/success`, `/payment/fail`, `/payment/cancel`, custom 404 |
+| Buyer | `/dashboard/user` (stats), `/dashboard/user/orders`, `/dashboard/user/payments` |
+| Operator | `/dashboard/operator` (stats), `/dashboard/operator/add-batch`, `/dashboard/operator/my-batches`, `/dashboard/operator/my-batches/[id]` (buyer list) |
+| Admin | `/dashboard/admin` (stats + chart), `/dashboard/admin/crops`, `/dashboard/admin/users`, `/dashboard/admin/batches`, `/dashboard/admin/orders`, `/dashboard/admin/orders/[id]`, `/dashboard/admin/transactions` |
+| Shared | `/dashboard/profile` |
+
+## User roles and permissions
+
+| Capability | User | Operator | Admin |
+|---|---|---|---|
+| Browse public pages | Yes | Yes | Yes |
+| Place pre-orders and view own orders/payments | Yes | - | - |
+| Use the AI harvest assistant | Yes | - | - |
+| Create and manage own batches, write with AI | - | Yes (verified) | - |
+| Manage crops, verify operators, see all data | - | - | Yes |
+| Edit own profile | Yes | Yes | Yes |
+
+Registration can create only buyers or operators. Admin accounts are provisioned outside the app.
+
+## API integration
+
+- `lib/apiFetch.ts` is the only place that calls the Express API. It adds the bearer token, builds query strings, skips empty params, disables GET caching and throws `ApiError(status, message)`.
+- `lib/api/` has one typed module per area: `admin`, `ai`, `batches`, `crops`, `operator`, `orders`, `payments`, `users`.
+- Components never call the API directly.
+
+## AI feature integration
+
+- `/ai-assistant`: chat UI (`components/ai/AiChat.tsx`) for buyers. It calls `POST /api/ai/harvest-assistant`, shows a thinking state, handles errors and refreshes an expired JWT once.
+- Add Batch: `components/dashboard/AiDescriptionWriter.tsx` calls `POST /api/ai/batch-description` with the selected crop, district and quality keywords, then writes the draft into the description field.
+- Non-buyers and visitors see an explanatory panel instead of the chat.
+
+## Payment flow and result pages
+
+1. The buyer submits the order form on a batch page. `POST /api/orders` creates the order and a Stripe Checkout Session, then the browser is redirected to Stripe.
+2. Stripe returns to `/payment/success?session_id=...`. That page calls `GET /api/payments/verify/:sessionId` and shows the real order state: confirmed, still pending, or sold out with `refund_pending`.
+3. `/payment/fail` and `/payment/cancel` reassure the buyer that nothing was charged. They accept an optional `batch_id` to link back to the harvest.
+4. The server's webhook confirms payments independently, so the success page is never trusted on its own.
+
+The result pages are guarded for logged-in buyers. Operators and admins get a clear notice, visitors are sent to login.
+
+## UI components and design system
+
+- Palette tokens in `app/globals.css`: `#212121` ink, `#6D9886` leaf, `#D9CAB3` sand, `#F6F6F6` paper.
+- Typography: Fraunces for headings, Geist for body text.
+- `components/ui/` holds the shadcn/Base UI primitives (button, input, table, dialog, sidebar, skeleton, badge...).
+- `components/shared/` holds app-level pieces: `Button`, `Input`, `Select`, `EmptyState`, `StatusBadge`, `BatchCard`, `Loader`, `ConfirmModal`, `Navbar`, `Footer`, `SkeletonCard`.
+- Feature folders (`ai`, `auth`, `batches`, `dashboard`, `home`, `payment`) keep page-specific components modular.
+- Layouts are responsive with Tailwind breakpoints; tables switch to cards on small screens.
+
+## Development and production scripts
+
+| Script | Command | Purpose |
+|---|---|---|
+| `npm run dev` | `next dev` | Development server |
+| `npm run build` | `next build` | Production build |
+| `npm start` | `next start` | Serve the production build |
+| `npm run lint` | `eslint` | Lint the project |
+
+## Deployment
+
+- The docs target Vercel for this app and a separate host for the API.
+- Set every environment variable in the hosting dashboard, including `NEXT_PUBLIC_API_URL` pointing at the deployed API.
+- Add the deployed domain to BetterAuth `trustedOrigins` (`web/lib/auth.ts`) and to the API's `CLIENT_URL`.
+- Keep `MONGODB_URI`, `BETTER_AUTH_SECRET` and `JWT_SECRET` server-side only.
+
+## Known limitations
+
+- Google login is wired and configured but has not been verified end to end with real OAuth credentials.
+- Image upload goes through `POST /api/uploads/image` on the Express API, which holds the ImgBB key. During testing ImgBB rejected the configured key, so uploads fail until a valid key is set. Pasting an image URL works.
+- No automated tests.
+- The API JWT is stored in `localStorage`, which is a normal tradeoff but exposed to XSS.
+- External image hosts must be allowed in `next.config.ts` (`images.remotePatterns`).
+- Admin demo credentials are not documented in the repo.
+- Next.js development builds log an "instant navigation" diagnostic on dynamic dashboard routes. It does not affect rendering.
+- Password reset emails need an email provider. In development the reset link is printed in the server console.
