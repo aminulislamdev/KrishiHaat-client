@@ -174,7 +174,7 @@ Vercel environment variables for the web project:
 | `MONGODB_URI` | Atlas connection string (secret) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional, for Google login |
 
-Google OAuth (if used) needs `https://krishihaat-c.vercel.app/api/auth/callback/google` as an authorized redirect URI.
+Google OAuth (if used) needs `https://krishihaat-c.vercel.app` as an authorized JavaScript origin and `https://krishihaat-c.vercel.app/api/auth/callback/google` as an authorized redirect URI. `BETTER_AUTH_URL` must be the web URL, never the API URL.
 
 ## Known limitations
 

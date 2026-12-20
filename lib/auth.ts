@@ -32,13 +32,27 @@ const trustedOrigins = Array.from(
   )
 );
 
+// The public URL of this app. A trailing slash would end up inside the
+// Google redirect URI (//api/auth/callback), so it is stripped.
+const baseURL = (process.env.BETTER_AUTH_URL ?? PRODUCTION_WEB_URL).replace(/\/$/, "");
+
 // BetterAuth stores users in the same MongoDB the Express API reads.
 // It runs inside Next.js, and the Express API only verifies the JWT.
 export const auth = betterAuth({
   database: mongodbAdapter(mongoClient.db(DB_NAME)),
   secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL,
   trustedOrigins,
+  advanced: {
+    // The OAuth callback is a top-level GET from Google. SameSite=Lax sends
+    // the state cookie on that navigation; Strict would hide it and break
+    // the flow. This keeps CSRF protection, it does not weaken it.
+    // Secure cookies are required on the https deployment.
+    defaultCookieAttributes: {
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    },
+  },
   emailAndPassword: {
     enabled: true,
     // BetterAuth needs a way to deliver the reset link. No mail provider is
