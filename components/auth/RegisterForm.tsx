@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Briefcase, Eye, EyeOff, LoaderCircle, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,8 @@ import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
 import { authClient, clearToken, storeApiToken } from "@/lib/auth-client";
-import { DISTRICTS, dashboardFor } from "@/lib/constants";
+import { postAuthCallback, postAuthDestination } from "@/lib/auth-redirect";
+import { DISTRICTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
@@ -38,6 +39,10 @@ const passwordRule = (value: string) => {
 // Admin can never be chosen here.
 export function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // The page the visitor came from (validated before it is used).
+  const callbackUrl = searchParams.get("redirect") ?? "";
 
   const [accountType, setAccountType] = useState<"user" | "operator">("user");
   const [showPassword, setShowPassword] = useState(false);
@@ -56,16 +61,17 @@ export function RegisterForm() {
   // away from the register page.
   const { data: session, isPending } = authClient.useSession();
 
-  // Set after a successful submit: that navigation must not be
-  // overridden by the redirect effect below.
-  const hasJustNavigated = useRef(false);
+  // One navigation per page load: the session effect and the submit handler
+  // both use it, so a successful registration can never navigate twice.
+  const hasNavigated = useRef(false);
 
   useEffect(() => {
     // Already signed in (a revisit)? Skip the form entirely.
-    if (isPending || !session || hasJustNavigated.current) return;
+    if (isPending || !session || hasNavigated.current) return;
 
-    router.replace(dashboardFor(session.user.role));
-  }, [isPending, session, router]);
+    hasNavigated.current = true;
+    router.replace(postAuthDestination(callbackUrl, session.user.role));
+  }, [isPending, session, router, callbackUrl]);
 
   // The confirm field and the farm name depend on other fields.
   const passwordValue = watch("password") ?? "";
@@ -73,42 +79,45 @@ export function RegisterForm() {
   const onSubmit = async (values: RegisterValues) => {
     setIsSubmitting(true);
 
-    // BetterAuth creates the user; extra fields come from additionalFields.
-    const { data, error } = await authClient.signUp.email({
-      name: values.name,
-      email: values.email,
-      password: values.password,
-      phone: values.phone,
-      district: values.district,
-      address: values.address,
-      // The API stores "user" for anything that is not user/operator.
-      role: accountType,
-      ...(accountType === "operator" ? { farmName: values.farmName } : {}),
-    });
+    try {
+      // BetterAuth creates the user; extra fields come from additionalFields.
+      const { data, error } = await authClient.signUp.email({
+        name: values.name,
+        email: values.email,
+        password: values.password,
+        phone: values.phone,
+        district: values.district,
+        address: values.address,
+        // The API stores "user" for anything that is not user/operator.
+        role: accountType,
+        ...(accountType === "operator" ? { farmName: values.farmName } : {}),
+      });
 
-    setIsSubmitting(false);
+      if (error) {
+        toast.error(error.message ?? "Could not create the account");
+        return;
+      }
 
-    if (error) {
-      toast.error(error.message ?? "Could not create the account");
-      return;
+      // Claim the navigation BEFORE awaiting the token, so the session
+      // effect cannot redirect first (same race as on login).
+      hasNavigated.current = true;
+
+      // Registration worked: clear all fields (both passwords too)
+      // and put the role toggle back to its default.
+      reset();
+      setAccountType("user");
+      setShowPassword(false);
+
+      // Token storage completes BEFORE navigating.
+      await storeApiToken();
+
+      toast.success("Account created");
+
+      // replace() keeps the register page out of the browser history.
+      router.replace(postAuthDestination(callbackUrl, data?.user?.role));
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // We navigate ourselves from here - stop the session effect.
-    hasJustNavigated.current = true;
-
-    // Registration worked: clear all fields (both passwords too)
-    // and put the role toggle back to its default.
-    reset();
-    setAccountType("user");
-    setShowPassword(false);
-
-    // Store the API JWT before navigating, so the navbar knows the user.
-    await storeApiToken();
-
-    toast.success("Account created");
-
-    // replace() keeps the register page out of the browser history.
-    router.replace(dashboardFor(data?.user?.role));
   };
 
   const handleGoogleSignIn = async () => {
@@ -122,7 +131,8 @@ export function RegisterForm() {
     // Google users always get the "user" role on the server.
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/",
+      // /dashboard routes by role once the OAuth callback returns.
+      callbackURL: postAuthCallback(callbackUrl),
     });
 
     if (error) {
@@ -323,7 +333,10 @@ export function RegisterForm() {
 
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-primary hover:underline">
+        <Link
+          href={`/login${callbackUrl ? `?redirect=${encodeURIComponent(callbackUrl)}` : ""}`}
+          className="font-medium text-primary hover:underline"
+        >
           Sign in
         </Link>
       </p>

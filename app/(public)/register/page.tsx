@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Leaf } from "lucide-react";
 import { RegisterForm } from "@/components/auth/RegisterForm";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = {
   title: "Register - KrishiHaat",
@@ -27,7 +29,10 @@ export default function RegisterPage() {
         </p>
 
         <div className="mt-6">
-          <RegisterForm />
+          {/* RegisterForm reads ?redirect=, so it needs a Suspense boundary. */}
+          <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+            <RegisterForm />
+          </Suspense>
         </div>
       </div>
 

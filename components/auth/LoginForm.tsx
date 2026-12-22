@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { authClient, clearToken, storeApiToken } from "@/lib/auth-client";
-import { dashboardFor } from "@/lib/constants";
+import { postAuthCallback, postAuthDestination } from "@/lib/auth-redirect";
 import { safeInternalPath } from "@/lib/redirect";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
@@ -44,49 +44,56 @@ export function LoginForm() {
   // away from the login page.
   const { data: session, isPending } = authClient.useSession();
 
-  // Set after a successful submit: that navigation must not be
-  // overridden by the redirect effect below.
-  const hasJustNavigated = useRef(false);
+  // One navigation per page load: the session effect and the submit handler
+  // both use it, so a successful login can never navigate twice.
+  const hasNavigated = useRef(false);
 
   useEffect(() => {
     // Already signed in (a revisit)? Skip the form entirely - but still
     // honour the page the user came for.
-    if (isPending || !session || hasJustNavigated.current) return;
+    if (isPending || !session || hasNavigated.current) return;
 
-    router.replace(redirectTo || dashboardFor(session.user.role));
+    hasNavigated.current = true;
+    router.replace(postAuthDestination(redirectTo, session.user.role));
   }, [isPending, session, router, redirectTo]);
 
   const onSubmit = async (values: LoginValues) => {
     setIsSubmitting(true);
 
-    // BetterAuth checks the credentials against MongoDB.
-    const { data, error } = await authClient.signIn.email({
-      email: values.email,
-      password: values.password,
-    });
+    try {
+      // BetterAuth checks the credentials against MongoDB.
+      const { data, error } = await authClient.signIn.email({
+        email: values.email,
+        password: values.password,
+      });
 
-    setIsSubmitting(false);
+      if (error) {
+        toast.error(error.message ?? "Could not sign in");
+        return;
+      }
 
-    if (error) {
-      toast.error(error.message ?? "Could not sign in");
-      return;
+      // The handler owns the navigation from here on. It is claimed BEFORE
+      // any await, otherwise the session update from signIn could make the
+      // effect redirect while the API token is still being stored.
+      hasNavigated.current = true;
+
+      // Sign-in worked: clear every field (the password especially)
+      // so revisiting this page never shows old input.
+      reset();
+      setShowPassword(false);
+
+      // Token storage completes BEFORE navigating, so the destination page
+      // can read the JWT on its first render.
+      await storeApiToken();
+
+      toast.success("Welcome back");
+
+      // replace() keeps the login page out of the browser history.
+      router.replace(postAuthDestination(redirectTo, data?.user?.role));
+    } finally {
+      // Stays busy until the redirect is issued; prevents a double submit.
+      setIsSubmitting(false);
     }
-
-    // We navigate ourselves from here - stop the session effect.
-    hasJustNavigated.current = true;
-
-    // Sign-in worked: clear every field (the password especially)
-    // so revisiting this page never shows old input.
-    reset();
-    setShowPassword(false);
-
-    // Store the API JWT before navigating, so the navbar knows the user.
-    await storeApiToken();
-
-    toast.success("Welcome back");
-
-    // replace() keeps the login page out of the browser history.
-    router.replace(redirectTo || dashboardFor(data?.user?.role));
   };
 
   const handleGoogleSignIn = async () => {
@@ -100,7 +107,8 @@ export function LoginForm() {
     // This redirects the browser to Google, so there is no success path.
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: redirectTo || "/",
+      // /dashboard routes by role once the OAuth callback returns.
+      callbackURL: postAuthCallback(redirectTo),
     });
 
     if (error) {
@@ -186,7 +194,10 @@ export function LoginForm() {
 
       <p className="text-center text-sm text-muted-foreground">
         New to KrishiHaat?{" "}
-        <Link href="/register" className="font-medium text-primary hover:underline">
+        <Link
+          href={`/register${redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`}
+          className="font-medium text-primary hover:underline"
+        >
           Create an account
         </Link>
       </p>
