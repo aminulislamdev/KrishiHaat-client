@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { toast } from "sonner";
 import { OrdersTable } from "@/components/dashboard/OrdersTable";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getMyOrders, type Order } from "@/lib/api/orders";
+import { getMyOrders, type MyOrdersResult, type Order } from "@/lib/api/orders";
+import { createCheckout } from "@/lib/api/payments";
 import { getToken } from "@/lib/auth-client";
 
 // The same status values the API stores, plus "" for "all".
@@ -17,11 +20,16 @@ const STATUS_OPTIONS = ["", "pending", "confirmed", "dispatched", "delivered", "
 
 // My Orders: the buyer's own pre-orders from GET /api/orders/my.
 export default function MyOrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [result, setResult] = useState<MyOrdersResult | null>(null);
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // The order whose checkout is being (re)opened right now.
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -39,10 +47,10 @@ export default function MyOrdersPage() {
         return;
       }
 
-      // The status filter runs on the server (?status=...).
-      getMyOrders(token, status || undefined)
+      // The status filter and paging run on the server (?status=&page=).
+      getMyOrders(token, status || undefined, page)
         .then((data) => {
-          if (!isCancelled) setOrders(data);
+          if (!isCancelled) setResult(data);
         })
         .catch((err: unknown) => {
           if (!isCancelled) {
@@ -57,20 +65,59 @@ export default function MyOrdersPage() {
     return () => {
       isCancelled = true; // ignore late responses from an older filter
     };
-  }, [status]);
+  }, [status, page, reloadKey]);
+
+  const orders = result?.orders ?? [];
+
+  // Retry the payment of a pending/unpaid order.
+  // The API re-checks ownership and the order state, and it reuses the open
+  // Checkout session when there is one (no duplicate sessions).
+  const handleRetryPayment = async (order: Order) => {
+    // Same eligibility rule the API enforces.
+    if (order.status !== "pending" || order.paymentStatus !== "unpaid") {
+      toast.error("This order is not waiting for payment.");
+      return;
+    }
+
+    const token = getToken();
+    if (!token) {
+      toast.error("Please log in again.");
+      return;
+    }
+
+    setPayingOrderId(order._id);
+    try {
+      const checkout = await createCheckout(token, order._id);
+
+      if (!checkout.checkoutUrl) {
+        toast.error("The payment page is not available. Try again later.");
+        return;
+      }
+
+      toast.success("Opening the payment page");
+      window.location.href = checkout.checkoutUrl;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start the payment");
+      // The order may have changed meanwhile (paid or expired) - reload it.
+      setReloadKey((key) => key + 1);
+    } finally {
+      setPayingOrderId(null);
+    }
+  };
 
   // Search runs over the already loaded list,
   // because the orders API has no search parameter.
   const visibleOrders = useMemo(() => {
+    const loaded = result?.orders ?? [];
     const term = search.trim().toLowerCase();
-    if (!term) return orders;
+    if (!term) return loaded;
 
-    return orders.filter((order) =>
+    return loaded.filter((order) =>
       [order._id, order.batchTitle, order.cropName].some((value) =>
         (value ?? "").toLowerCase().includes(term)
       )
     );
-  }, [orders, search]);
+  }, [result, search]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -89,7 +136,10 @@ export default function MyOrdersPage() {
 
         <Select
           value={status}
-          onChange={(event) => setStatus(event.target.value)}
+          onChange={(event) => {
+            setPage(1);
+            setStatus(event.target.value);
+          }}
           className="sm:w-44"
           aria-label="Filter by status"
         >
@@ -146,8 +196,16 @@ export default function MyOrdersPage() {
       {/* Results */}
       {!isLoading && !error && visibleOrders.length > 0 && (
         <div className="rounded-xl border border-border bg-card">
-          <OrdersTable orders={visibleOrders} />
+          <OrdersTable
+            orders={visibleOrders}
+            onRetryPayment={handleRetryPayment}
+            payingOrderId={payingOrderId}
+          />
         </div>
+      )}
+
+      {!isLoading && !error && result && (
+        <PaginationControls page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
       )}
     </div>
   );

@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { UsersTable } from "@/components/dashboard/UsersTable";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { verifyOperatorUser } from "@/lib/api/admin";
-import { getAdminUsers } from "@/lib/api/admin";
+import { getAdminUsers, type AdminUsersResult } from "@/lib/api/admin";
 import { getToken } from "@/lib/auth-client";
 import type { UserProfile } from "@/lib/api/users";
 import { cn } from "@/lib/utils";
@@ -22,8 +23,9 @@ const ROLE_TABS = [
 
 // Admin user management: filter by role and verify/unverify operators.
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [result, setResult] = useState<AdminUsersResult | null>(null);
   const [role, setRole] = useState("");
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -42,10 +44,10 @@ export default function AdminUsersPage() {
     setIsLoading(true);
     setError(null);
 
-    // The role filter runs on the server (?role=user|operator|admin).
-    getAdminUsers(token, role || undefined)
+    // The role filter and paging run on the server (?role=&page=).
+    getAdminUsers(token, role || undefined, page)
       .then((data) => {
-        if (!isCancelled) setUsers(data);
+        if (!isCancelled) setResult(data);
       })
       .catch((err: unknown) => {
         if (!isCancelled) setError(err instanceof Error ? err.message : "Could not load users");
@@ -57,7 +59,9 @@ export default function AdminUsersPage() {
     return () => {
       isCancelled = true;
     };
-  }, [role, reloadKey]);
+  }, [role, page, reloadKey]);
+
+  const users = result?.users ?? [];
 
   const refresh = () => setReloadKey((key) => key + 1);
 
@@ -85,7 +89,10 @@ export default function AdminUsersPage() {
           <button
             key={tab.value}
             type="button"
-            onClick={() => setRole(tab.value)}
+            onClick={() => {
+              setPage(1);
+              setRole(tab.value);
+            }}
             aria-pressed={role === tab.value}
             className={cn(
               "rounded-lg px-3 py-1.5 text-sm transition-colors",
@@ -137,6 +144,10 @@ export default function AdminUsersPage() {
           onToggleVerification={handleToggleVerification}
           updatingId={updatingId}
         />
+      )}
+
+      {!isLoading && !error && result && (
+        <PaginationControls page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
       )}
     </div>
   );

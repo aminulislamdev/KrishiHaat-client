@@ -24,11 +24,24 @@ export type CheckoutSession = {
   sessionId?: string;
 };
 
-// GET /api/payments/my - the buyer's own payment history.
-export const getMyPayments = async (token: string, status?: string): Promise<PaymentRecord[]> => {
-  const response = await apiFetch<ApiEnvelope<PaymentRecord[]>>("/payments/my", {
+// One page of the buyer's own payment history.
+export type MyPaymentsResult = {
+  payments: PaymentRecord[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+
+// GET /api/payments/my - the buyer's own payment history (status filter + paging).
+export const getMyPayments = async (
+  token: string,
+  status?: string,
+  page?: number,
+  limit?: number
+): Promise<MyPaymentsResult> => {
+  const response = await apiFetch<ApiEnvelope<MyPaymentsResult>>("/payments/my", {
     token,
-    params: { status },
+    params: { status, page, limit },
   });
   return response.data;
 };

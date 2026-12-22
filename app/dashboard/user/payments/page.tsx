@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { PaymentsTable } from "@/components/dashboard/PaymentsTable";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getMyPayments, type PaymentRecord } from "@/lib/api/payments";
+import { getMyPayments, type MyPaymentsResult } from "@/lib/api/payments";
 import { getToken } from "@/lib/auth-client";
 
 // The payment record statuses the API stores, plus "" for "all".
@@ -17,8 +18,9 @@ const STATUS_OPTIONS = ["", "VALID", "FAILED", "CANCELLED"];
 
 // Payment History: the buyer's own records from GET /api/payments/my.
 export default function PaymentHistoryPage() {
-  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [result, setResult] = useState<MyPaymentsResult | null>(null);
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,10 +39,10 @@ export default function PaymentHistoryPage() {
       return;
     }
 
-    // The status filter runs on the server (?status=VALID|FAILED|CANCELLED).
-    getMyPayments(token, status || undefined)
+    // The status filter and paging run on the server (?status=&page=).
+    getMyPayments(token, status || undefined, page)
       .then((data) => {
-        if (!isCancelled) setPayments(data);
+        if (!isCancelled) setResult(data);
       })
       .catch((err: unknown) => {
         if (!isCancelled) {
@@ -54,19 +56,22 @@ export default function PaymentHistoryPage() {
     return () => {
       isCancelled = true; // ignore late responses from an older filter
     };
-  }, [status]);
+  }, [status, page]);
+
+  const payments = result?.payments ?? [];
 
   // Search runs over the loaded list (the API has no search for payments).
   const visiblePayments = useMemo(() => {
+    const loaded = result?.payments ?? [];
     const term = search.trim().toLowerCase();
-    if (!term) return payments;
+    if (!term) return loaded;
 
-    return payments.filter((payment) =>
+    return loaded.filter((payment) =>
       [payment.tranId, payment.cropName].some((value) =>
         (value ?? "").toLowerCase().includes(term)
       )
     );
-  }, [payments, search]);
+  }, [result, search]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -88,6 +93,7 @@ export default function PaymentHistoryPage() {
           onChange={(event) => {
             setIsLoading(true);
             setError(null);
+            setPage(1);
             setStatus(event.target.value);
           }}
           className="sm:w-44"
@@ -145,6 +151,10 @@ export default function PaymentHistoryPage() {
         <div className="rounded-xl border border-border bg-card">
           <PaymentsTable payments={visiblePayments} />
         </div>
+      )}
+
+      {!isLoading && !error && result && (
+        <PaginationControls page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
       )}
     </div>
   );

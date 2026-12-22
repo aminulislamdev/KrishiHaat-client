@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { format } from "date-fns";
 import { ArrowLeft, Scale, Users, Wallet } from "lucide-react";
 import { BatchBuyerList } from "@/components/dashboard/BatchBuyerList";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -28,6 +29,7 @@ export default function BatchOrdersPage() {
   const batchId = String(params.id);
 
   const [result, setResult] = useState<BatchOrdersResult | null>(null);
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +50,7 @@ export default function BatchOrdersPage() {
     }
 
     // The API returns this batch only when it belongs to the logged-in operator.
-    getBatchOrders(token, batchId)
+    getBatchOrders(token, batchId, page)
       .then((data) => {
         if (!isCancelled) setResult(data);
       })
@@ -64,7 +66,7 @@ export default function BatchOrdersPage() {
     return () => {
       isCancelled = true;
     };
-  }, [batchId]);
+  }, [batchId, page]);
 
   const batch = result?.batch;
   const summary = result?.summary;
@@ -174,6 +176,12 @@ export default function BatchOrdersPage() {
               <BatchBuyerList orders={result.orders} />
             )}
           </section>
+
+          <PaginationControls
+            page={result.page}
+            totalPages={result.totalPages}
+            onPageChange={setPage}
+          />
         </>
       )}
     </div>

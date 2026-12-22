@@ -2,41 +2,131 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Ban } from "lucide-react";
+import { Ban, Check } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { PaymentCard } from "./PaymentCard";
+import { useMyOrder } from "@/hooks/use-my-order";
+import { OrderSummary } from "./OrderSummary";
+import { PaymentCard, PaymentSkeleton } from "./PaymentCard";
 import { PaymentGate } from "./PaymentGate";
 
 // Shown when the buyer leaves Stripe Checkout without paying.
-// The server's cancel_url currently sends order_id, so the batch
-// link only appears once the URL also carries batch_id.
+// The API's cancel_url carries ?order_id=..., so this page can show the
+// real stored state instead of a generic message.
 export function PaymentCancelCard() {
   const searchParams = useSearchParams();
-  const batchId = searchParams.get("batch_id") ?? "";
+  const orderId = searchParams.get("order_id") ?? "";
 
-  const redirectTo = batchId ? `/payment/cancel?batch_id=${batchId}` : "/payment/cancel";
+  // Keep the order id when a visitor is sent to login and back.
+  const redirectTo = orderId
+    ? `/payment/cancel?order_id=${encodeURIComponent(orderId)}`
+    : "/payment/cancel";
 
   return (
     <PaymentGate redirectTo={redirectTo}>
+      <CancelReceipt orderId={orderId} />
+    </PaymentGate>
+  );
+}
+
+function CancelReceipt({ orderId }: { orderId: string }) {
+  const { order, isLoading, error, retry } = useMyOrder(orderId);
+
+  // Opened directly without the payment link.
+  if (!orderId) {
+    return (
       <PaymentCard
         tone="neutral"
-        statusLabel="Payment cancelled"
+        statusLabel="No order reference"
         icon={<Ban className="size-7" />}
-        title="Payment cancelled."
-        description="You left checkout before paying, so nothing was charged. Your harvest is still waiting if you want to try again."
+        title="Nothing to show here."
+        description="This page opens after a cancelled checkout and needs the order id from the payment link."
         actions={
           <>
-            <Link href={batchId ? `/batches/${batchId}` : "/batches"} className={buttonVariants()}>
-              {batchId ? "Try again" : "Browse Harvests"}
+            <Link href="/batches" className={buttonVariants()}>
+              Browse Harvests
             </Link>
-            {batchId ? (
-              <Link href="/batches" className={buttonVariants({ variant: "outline" })}>
-                Browse Harvests
-              </Link>
-            ) : null}
+            <Link href="/dashboard/user/orders" className={buttonVariants({ variant: "outline" })}>
+              My Orders
+            </Link>
           </>
         }
       />
-    </PaymentGate>
+    );
+  }
+
+  if (isLoading) return <PaymentSkeleton />;
+
+  if (error || !order) {
+    return (
+      <PaymentCard
+        tone="neutral"
+        statusLabel="Order unavailable"
+        icon={<Ban className="size-7" />}
+        title="We could not load this order."
+        description={error ?? "The order does not exist or belongs to another account."}
+        actions={
+          <>
+            <button type="button" onClick={retry} className={buttonVariants()}>
+              Try again
+            </button>
+            <Link href="/dashboard/user/orders" className={buttonVariants({ variant: "outline" })}>
+              My Orders
+            </Link>
+          </>
+        }
+      />
+    );
+  }
+
+  // The stored order decides the message - the URL never proves success.
+  const isPaid = order.paymentStatus === "paid";
+  const isRefund = order.paymentStatus === "refund_pending";
+
+  const view = isPaid
+    ? {
+        tone: "success" as const,
+        statusLabel: "Payment completed",
+        title: "This order is already paid.",
+        description:
+          "You reached the cancel page, but Stripe already confirmed this payment. Nothing was cancelled.",
+      }
+    : isRefund
+      ? {
+          tone: "warning" as const,
+          statusLabel: "Refund pending",
+          title: "This order is waiting for a refund.",
+          description:
+            "The payment went through but the harvest was sold out, so the order was cancelled and the money is marked for a refund.",
+        }
+      : {
+          tone: "neutral" as const,
+          statusLabel: "Payment not completed",
+          title: "Checkout was cancelled.",
+          description:
+            "Nothing was charged for this checkout. Your pre-order is still saved as unpaid.",
+        };
+
+  return (
+    <PaymentCard
+      {...view}
+      icon={isPaid ? <Check className="size-7" /> : <Ban className="size-7" />}
+      actions={
+        <>
+          <Link href="/dashboard/user/orders" className={buttonVariants()}>
+            My Orders
+          </Link>
+          {order.batchId && (
+            <Link href={`/batches/${order.batchId}`} className={buttonVariants({ variant: "outline" })}>
+              Back to batch
+            </Link>
+          )}
+          <Link href="/batches" className={buttonVariants({ variant: "ghost" })}>
+            Browse Harvests
+          </Link>
+        </>
+      }
+    >
+      <OrderSummary order={order} />
+    </PaymentCard>
   );
 }

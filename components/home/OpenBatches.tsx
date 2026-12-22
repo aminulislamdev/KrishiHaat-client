@@ -9,6 +9,7 @@ import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SkeletonCard } from "@/components/shared/SkeletonCard";
 import { getBatches, type Batch } from "@/lib/api/batches";
+import { pickHomeBatches } from "@/lib/batch-eligibility";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,27 +26,6 @@ const dayOffset = (value?: string): number => {
   return Math.round((startOfDay(date) - startOfDay(new Date())) / DAY);
 };
 
-// The home shows six: up to five from today, one from tomorrow,
-// then the next upcoming days fill any gap.
-const pickHomeBatches = (all: Batch[]): Batch[] => {
-  const today = all.filter((batch) => dayOffset(batch.harvestDate) === 0).slice(0, 5);
-  const tomorrow = all.filter((batch) => dayOffset(batch.harvestDate) === 1).slice(0, 1);
-  const picked = [...today, ...tomorrow];
-
-  if (picked.length < 6) {
-    const used = new Set(picked.map((batch) => batch._id));
-    const upcoming = all
-      .filter((batch) => !used.has(batch._id))
-      .sort(
-        (a, b) =>
-          new Date(a.harvestDate ?? 0).getTime() - new Date(b.harvestDate ?? 0).getTime()
-      );
-    picked.push(...upcoming.slice(0, 6 - picked.length));
-  }
-
-  return picked;
-};
-
 // A short human label for the card ("Today", "Tomorrow", or a date).
 const harvestLabel = (value?: string): string => {
   const offset = dayOffset(value);
@@ -57,7 +37,7 @@ const harvestLabel = (value?: string): string => {
   return format(date, offset > 1 ? "d MMM" : "d MMM yyyy");
 };
 
-// Open harvests for the home page - real API data, grouped by harvest date.
+// Open harvests for the home page - the six newest orderable batches.
 export function OpenBatches() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -69,9 +49,10 @@ export function OpenBatches() {
 
     const load = async () => {
       try {
-        // One page holds every open batch; grouping happens here because
-        // the public API has no "harvest day" filter.
-        const result = await getBatches({ sort: "harvest-soonest", limit: 50 });
+        // Newest first is the API default. The public API has no
+        // availability/harvest filter, so the eligibility rule runs here:
+        // no sold-out and no past-harvest batches on the home page.
+        const result = await getBatches({ limit: 50 });
         if (!isCancelled) setBatches(pickHomeBatches(result.batches));
       } catch (err) {
         if (!isCancelled) setError(err instanceof Error ? err.message : "Could not load harvests");
@@ -122,8 +103,8 @@ export function OpenBatches() {
 
       {!isLoading && !error && batches.length === 0 && (
         <EmptyState
-          title="No open harvests yet"
-          description="New batches appear here as soon as farmer groups list them."
+          title="No harvests open for pre-order right now"
+          description="Sold-out and past-harvest batches are hidden. New batches appear here as soon as farmer groups list them."
         />
       )}
 

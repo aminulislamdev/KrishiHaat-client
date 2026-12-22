@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { format } from "date-fns";
 import type { Order } from "@/lib/api/orders";
+import { Button } from "@/components/shared/Button";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
   Table,
@@ -20,8 +22,15 @@ const formatDate = (value?: string) => {
 // Short readable order reference, e.g. #A1B2C3 (the full id stays in the tooltip).
 const shortId = (id: string) => "#" + id.slice(-6).toUpperCase();
 
+type OrdersTableProps = {
+  orders: Order[];
+  // Optional: the orders page passes this to retry an unfinished checkout.
+  onRetryPayment?: (order: Order) => void;
+  payingOrderId?: string | null;
+};
+
 // The buyer's order list: a real table on desktop, cards on mobile.
-export function OrdersTable({ orders }: { orders: Order[] }) {
+export function OrdersTable({ orders, onRetryPayment, payingOrderId }: OrdersTableProps) {
   return (
     <>
       {/* Desktop table */}
@@ -55,6 +64,25 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
                     <StatusBadge status={order.status ?? "pending"} />
                     <StatusBadge status={order.paymentStatus ?? "unpaid"} />
                   </div>
+                  {order.status === "failed" && (
+                    <Link
+                      href={`/payment/fail?order_id=${order._id}`}
+                      className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+                    >
+                      Payment details
+                    </Link>
+                  )}
+                  {onRetryPayment && order.status === "pending" && order.paymentStatus === "unpaid" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-1"
+                      disabled={payingOrderId === order._id}
+                      onClick={() => onRetryPayment(order)}
+                    >
+                      {payingOrderId === order._id ? "Opening..." : "Pay now"}
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -81,9 +109,29 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
               <span className="font-medium">BDT {(order.totalAmount ?? 0).toLocaleString()}</span>
             </div>
 
-            <div className="mt-2">
+            <div className="mt-2 flex items-center gap-2">
               <StatusBadge status={order.paymentStatus ?? "unpaid"} />
+              {order.status === "failed" && (
+                <Link
+                  href={`/payment/fail?order_id=${order._id}`}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Payment details
+                </Link>
+              )}
             </div>
+
+            {onRetryPayment && order.status === "pending" && order.paymentStatus === "unpaid" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2 w-full"
+                disabled={payingOrderId === order._id}
+                onClick={() => onRetryPayment(order)}
+              >
+                {payingOrderId === order._id ? "Opening payment..." : "Pay now"}
+              </Button>
+            )}
           </li>
         ))}
       </ul>

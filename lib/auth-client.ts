@@ -48,17 +48,46 @@ export const clearToken = (): void => {
   window.localStorage.removeItem(TOKEN_KEY);
 };
 
+// One shared request: several places may ask for a token at the same time
+// (the dashboard gate and the global OAuth watcher), and /api/token should
+// only be called once for them.
+let tokenRequest: Promise<boolean> | null = null;
+
 // After a successful sign in, ask our Next.js token route for an API JWT
 // and store it. The Express API and the navbar read it from localStorage.
 export const storeApiToken = async (): Promise<boolean> => {
-  const response = await fetch("/api/token");
-  if (!response.ok) return false;
+  if (!tokenRequest) {
+    tokenRequest = (async () => {
+      try {
+        const response = await fetch("/api/token");
+        if (!response.ok) return false;
 
-  const data = (await response.json()) as { token?: string };
-  if (!data.token) return false;
+        const data = (await response.json()) as { token?: string };
+        if (!data.token) return false;
 
-  setToken(data.token);
-  return true;
+        setToken(data.token);
+        return true;
+      } catch {
+        // Network failure: the caller shows a retry message.
+        return false;
+      } finally {
+        tokenRequest = null;
+      }
+    })();
+  }
+
+  return tokenRequest;
+};
+
+// Return a usable API token, minting one from the BetterAuth session only
+// when localStorage has none. OAuth sign-in is a full-page redirect, so no
+// code after signIn.social() can store the JWT itself - this is the entry
+// point for those flows (and for any page that needs a token on load).
+export const ensureApiToken = async (): Promise<string | null> => {
+  const existing = getToken();
+  if (existing) return existing;
+
+  return (await storeApiToken()) ? getToken() : null;
 };
 
 // The navbar and dashboard topbar read the session through useSession().

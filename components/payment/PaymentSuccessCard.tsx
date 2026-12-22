@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import type { Order } from "@/lib/api/orders";
 import { verifyPayment } from "@/lib/api/payments";
+import { ApiError } from "@/lib/apiFetch";
 import { getToken, storeApiToken } from "@/lib/auth-client";
 import { PaymentCard, PaymentSkeleton } from "./PaymentCard";
 import { PaymentGate } from "./PaymentGate";
@@ -72,7 +73,14 @@ function SuccessReceipt({ sessionId }: { sessionId: string }) {
         if (!cancelled) setOrder(data);
       } catch (err) {
         if (cancelled) return;
-        const reason = err instanceof Error ? err.message : "Could not check this payment";
+        // 404 means the session is unknown (or the order is not this buyer's),
+        // not that the server broke - say so instead of showing Stripe internals.
+        const reason =
+          err instanceof ApiError && err.status === 404
+            ? "This payment link is unknown or belongs to another account."
+            : err instanceof Error
+              ? err.message
+              : "Could not check this payment";
         setError(reason);
         toast.error(reason);
       } finally {

@@ -7,7 +7,7 @@ import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { clearToken, getToken } from "@/lib/auth-client";
+import { clearToken, ensureApiToken } from "@/lib/auth-client";
 import type { Batch } from "@/lib/api/batches";
 import { createOrder } from "@/lib/api/orders";
 import { getMe, type UserProfile } from "@/lib/api/users";
@@ -35,7 +35,9 @@ export function PreOrderForm({ batch }: { batch: Batch }) {
       await Promise.resolve();
       if (cancelled) return;
 
-      const storedToken = getToken();
+      // Google OAuth cannot store the JWT itself, so this also mints one
+      // from the BetterAuth session when localStorage is empty.
+      const storedToken = await ensureApiToken();
       setToken(storedToken);
       if (!storedToken) {
         setIsProfileLoading(false);
@@ -137,7 +139,11 @@ export function PreOrderForm({ batch }: { batch: Batch }) {
       <div className="rounded-xl border border-border bg-card p-6">
         <h2 className="font-heading text-xl">Pre-order this harvest</h2>
         <p className="mt-2 text-sm text-muted-foreground">Log in as a buyer to place an order.</p>
-        <Link href="/login" className={`mt-4 inline-flex`}>
+        {/* Keep the batch URL so login returns the buyer here. */}
+        <Link
+          href={`/login?redirect=${encodeURIComponent(`/batches/${batch._id}`)}`}
+          className={`mt-4 inline-flex`}
+        >
           <Button>Login to order</Button>
         </Link>
       </div>

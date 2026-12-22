@@ -25,7 +25,10 @@ export function BatchesBrowser() {
   const district = searchParams.get("district") ?? "";
   // The newest sort is the default, so the URL can stay clean without it.
   const sort = searchParams.get("sort") ?? "newest";
-  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  // The API rejects malformed paging values, so a hand-edited URL falls
+  // back to page 1 instead of forwarding "2.5" or "-3".
+  const pageParam = Number(searchParams.get("page"));
+  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
   const [result, setResult] = useState<BatchesResult | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);

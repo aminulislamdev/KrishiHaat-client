@@ -33,6 +33,8 @@ function BatchDetailsSkeleton() {
 // The batch is loaded on the server, so a missing batch can use
 // the real Not Found page. params and the API call are runtime data,
 // so they live behind Suspense (required by Cache Components).
+// The HTTP status of an unknown id is decided by the proxy (proxy.ts),
+// because a streamed notFound() can only change the UI, not the status.
 export default function BatchDetailsPage({
   params,
 }: {

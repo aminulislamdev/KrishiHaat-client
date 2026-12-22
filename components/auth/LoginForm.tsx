@@ -8,8 +8,9 @@ import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
-import { authClient, storeApiToken } from "@/lib/auth-client";
+import { authClient, clearToken, storeApiToken } from "@/lib/auth-client";
 import { dashboardFor } from "@/lib/constants";
+import { safeInternalPath } from "@/lib/redirect";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
 type LoginValues = {
@@ -23,9 +24,10 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Go back to the page the user wanted (?redirect=...),
-  // otherwise the dashboard is used below.
-  const redirectTo = searchParams.get("redirect") ?? "";
+  // Go back to the page the user wanted (?redirect=...), otherwise the
+  // dashboard is used below. Only internal paths are accepted - an absolute
+  // URL would turn the login link into an open redirect.
+  const redirectTo = safeInternalPath(searchParams.get("redirect")) ?? "";
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,11 +49,12 @@ export function LoginForm() {
   const hasJustNavigated = useRef(false);
 
   useEffect(() => {
-    // Already signed in (a revisit)? Skip the form entirely.
+    // Already signed in (a revisit)? Skip the form entirely - but still
+    // honour the page the user came for.
     if (isPending || !session || hasJustNavigated.current) return;
 
-    router.replace(dashboardFor(session.user.role));
-  }, [isPending, session, router]);
+    router.replace(redirectTo || dashboardFor(session.user.role));
+  }, [isPending, session, router, redirectTo]);
 
   const onSubmit = async (values: LoginValues) => {
     setIsSubmitting(true);
@@ -89,10 +92,15 @@ export function LoginForm() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
 
+    // The OAuth redirect cannot store the new JWT, and an old token from a
+    // previous account must never be reused for this session - the global
+    // bootstrap mints a fresh one after the redirect.
+    clearToken();
+
     // This redirects the browser to Google, so there is no success path.
     const { error } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: redirectTo,
+      callbackURL: redirectTo || "/",
     });
 
     if (error) {

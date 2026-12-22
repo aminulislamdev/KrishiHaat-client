@@ -37,19 +37,47 @@ export const apiFetch = async <T>(path: string, options: ApiFetchOptions = {}): 
   const queryString = query.toString();
   const url = `${API_URL}${path}${queryString ? `?${queryString}` : ""}`;
 
-  const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  // Protected routes expect: Authorization: Bearer <token>
-  if (token) headers.Authorization = `Bearer ${token}`;
+  // One function so the request can be replayed with a refreshed token.
+  const send = (requestToken?: string): Promise<Response> => {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    // Protected routes expect: Authorization: Bearer <token>
+    if (requestToken) headers.Authorization = `Bearer ${requestToken}`;
 
-  const response = await fetch(url, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    // Profile and auth data change on the server (e.g. operator verification),
-    // so a GET must never be answered from the browser cache.
-    cache: method === "GET" ? "no-store" : undefined,
-  });
+    return fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      // Profile and auth data change on the server (e.g. operator verification),
+      // so a GET must never be answered from the browser cache.
+      cache: method === "GET" ? "no-store" : undefined,
+    });
+  };
+
+  let response = await send(token);
+
+  // A 401 on an authenticated call usually means the 7-day JWT expired while
+  // the BetterAuth session is still valid: refresh it and retry ONCE.
+  // Public calls (no token) never take this path.
+  if (response.status === 401 && token) {
+    // Loaded lazily so public/server fetches never pull in the auth client.
+    const { clearToken, getToken, storeApiToken } = await import("@/lib/auth-client");
+
+    // Another request may have refreshed the token while this one was in
+    // flight - then just retry with it instead of minting a second one.
+    let nextToken = getToken();
+    if (!nextToken || nextToken === token) {
+      nextToken = (await storeApiToken()) ? getToken() : null;
+    }
+
+    if (nextToken) {
+      response = await send(nextToken);
+    }
+
+    // No refresh possible, or the fresh token is rejected too: drop the
+    // unusable JWT so the existing sign-in / session-expiry prompts take over.
+    if (!nextToken || response.status === 401) clearToken();
+  }
 
   // Our API always answers with JSON - even errors - so we read it once.
   const data = await response.json().catch(() => null);

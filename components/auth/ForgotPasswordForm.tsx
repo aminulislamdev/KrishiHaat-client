@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
-import { LoaderCircle, MailCheck } from "lucide-react";
+import { LoaderCircle, MailCheck, MailX } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
@@ -13,7 +13,9 @@ import { buttonVariants } from "@/components/ui/button";
 type ForgotValues = { email: string };
 
 // Step 1 of the reset: ask BetterAuth to create a token and send the link.
-export function ForgotPasswordForm() {
+// emailEnabled is decided on the server: without an email sender there is no
+// point in showing a form that would silently send nothing.
+export function ForgotPasswordForm({ emailEnabled }: { emailEnabled: boolean }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // The address the link was "sent" to, or null while nothing was sent yet.
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -46,24 +48,54 @@ export function ForgotPasswordForm() {
     toast.success("Reset link sent");
   };
 
+  // No email provider is configured in this deployment. Say so instead of
+  // accepting an address and claiming that a link is on its way.
+  if (!emailEnabled) {
+    return (
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-foreground">
+          <MailX className="size-6" />
+        </span>
+        <p className="font-heading text-xl">Password reset by email is unavailable</p>
+        <p className="text-sm text-muted-foreground">
+          This deployment has no email sender configured, so we cannot send a reset link. If you
+          cannot log in, contact{" "}
+          <a href="mailto:hello@krishihaat.com" className="font-medium text-primary hover:underline">
+            hello@krishihaat.com
+          </a>
+          .
+        </p>
+        <Link href="/login" className={buttonVariants({ variant: "outline" })}>
+          Back to login
+        </Link>
+      </div>
+    );
+  }
+
   if (sentTo) {
+    // Development has no mail provider either - the link goes to the console.
+    const isDev = process.env.NODE_ENV !== "production";
+
     return (
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-foreground">
           <MailCheck className="size-6" />
         </span>
-        <p className="font-heading text-xl">Check your inbox</p>
+        <p className="font-heading text-xl">{isDev ? "Reset link generated" : "Check your inbox"}</p>
         <p className="text-sm text-muted-foreground">
-          If <span className="font-medium text-foreground">{sentTo}</span> has an account, a link
-          to set a new password is on its way. The link expires in one hour.
+          {isDev ? (
+            <>
+              Development has no email provider. If{" "}
+              <span className="font-medium text-foreground">{sentTo}</span> has an account, the
+              link was printed in the Next.js server console. It expires in one hour.
+            </>
+          ) : (
+            <>
+              If <span className="font-medium text-foreground">{sentTo}</span> has an account, a
+              link to set a new password is on its way. The link expires in one hour.
+            </>
+          )}
         </p>
-
-        {process.env.NODE_ENV !== "production" && (
-          <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Development: no email provider is configured, so the reset link is printed in the
-            Next.js server console.
-          </p>
-        )}
 
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <Button variant="outline" onClick={() => setSentTo(null)}>

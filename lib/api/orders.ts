@@ -52,11 +52,24 @@ export const createOrder = async (token: string, body: CreateOrderBody): Promise
   return response.data;
 };
 
-// GET /api/orders/my - the buyer's own orders (optional status filter).
-export const getMyOrders = async (token: string, status?: string): Promise<Order[]> => {
-  const response = await apiFetch<ApiEnvelope<Order[]>>("/orders/my", {
+// One page of the buyer's own orders.
+export type MyOrdersResult = {
+  orders: Order[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+
+// GET /api/orders/my - the buyer's own orders (status filter + paging).
+export const getMyOrders = async (
+  token: string,
+  status?: string,
+  page?: number,
+  limit?: number
+): Promise<MyOrdersResult> => {
+  const response = await apiFetch<ApiEnvelope<MyOrdersResult>>("/orders/my", {
     token,
-    params: { status },
+    params: { status, page, limit },
   });
   return response.data;
 };

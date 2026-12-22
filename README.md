@@ -2,7 +2,7 @@
 
 The Next.js frontend for KrishiHaat, a farm-to-home harvest pre-order marketplace in Bangladesh. It renders the public marketplace and the buyer, operator and admin dashboards, and it owns identity through BetterAuth.
 
-The Express backend lives in `../API` and owns all domain data, prices, stock and payment verification.
+The Express backend lives in `../api` and owns all domain data, prices, stock and payment verification.
 
 ## Features
 
@@ -85,7 +85,7 @@ Only values the code reads are listed. Examples, not real credentials.
 ## Authentication flow
 
 1. A visitor registers or logs in through BetterAuth (`/api/auth/[...all]`).
-2. After login, `storeApiToken()` calls `GET /api/token`, which reads the BetterAuth session cookie and signs a 7-day HS256 JWT `{ email }` with `JWT_SECRET`.
+2. After login, `storeApiToken()` calls `GET /api/token`, which reads the BetterAuth session cookie and signs a 7-day HS256 JWT `{ email }` with `JWT_SECRET`. Google OAuth is a full-page redirect, so `components/auth/ApiTokenBootstrap.tsx` performs the same exchange when the app reloads, and the dashboard waits for the token before rendering.
 3. The JWT is kept in `localStorage` (`krishihat_token`) and sent as `Authorization: Bearer ...` to the Express API.
 4. The dashboard layout guards every `/dashboard/*` route with `authClient.useSession()`. Logged-out visitors go to `/login?redirect=...`; a role opening another role's area is redirected to its own dashboard. `/dashboard/profile` is shared.
 5. Signing out clears the BetterAuth session and the stored JWT.
@@ -129,7 +129,7 @@ Registration can create only buyers or operators. Admin accounts are provisioned
 
 1. The buyer submits the order form on a batch page. `POST /api/orders` creates the order and a Stripe Checkout Session, then the browser is redirected to Stripe.
 2. Stripe returns to `/payment/success?session_id=...`. That page calls `GET /api/payments/verify/:sessionId` and shows the real order state: confirmed, still pending, or sold out with `refund_pending`.
-3. `/payment/fail` and `/payment/cancel` reassure the buyer that nothing was charged. They accept an optional `batch_id` to link back to the harvest.
+3. `/payment/cancel` reads the `order_id` the API puts in `cancel_url`, loads that order through `GET /api/orders/:id` and shows its real state. `/payment/fail?order_id=...` does the same and is linked from failed orders.
 4. The server's webhook confirms payments independently, so the success page is never trusted on its own.
 
 The result pages are guarded for logged-in buyers. Operators and admins get a clear notice, visitors are sent to login.
@@ -139,7 +139,7 @@ The result pages are guarded for logged-in buyers. Operators and admins get a cl
 - Palette tokens in `app/globals.css`: `#212121` ink, `#6D9886` leaf, `#D9CAB3` sand, `#F6F6F6` paper.
 - Typography: Fraunces for headings, Geist for body text.
 - `components/ui/` holds the shadcn/Base UI primitives (button, input, table, dialog, sidebar, skeleton, badge...).
-- `components/shared/` holds app-level pieces: `Button`, `Input`, `Select`, `EmptyState`, `StatusBadge`, `BatchCard`, `Loader`, `ConfirmModal`, `Navbar`, `Footer`, `SkeletonCard`.
+- `components/shared/` holds app-level pieces: `Button`, `Input`, `Select`, `EmptyState`, `StatusBadge`, `BatchCard`, `ConfirmModal`, `Navbar`, `Footer`, `SkeletonCard`.
 - Feature folders (`ai`, `auth`, `batches`, `dashboard`, `home`, `payment`) keep page-specific components modular.
 - Layouts are responsive with Tailwind breakpoints; tables switch to cards on small screens.
 
@@ -151,6 +151,7 @@ The result pages are guarded for logged-in buyers. Operators and admins get a cl
 | `npm run build` | `next build` | Production build |
 | `npm start` | `next start` | Serve the production build |
 | `npm run lint` | `eslint` | Lint the project |
+| `npm test` | `node --test lib/redirect.test.ts lib/batch-eligibility.test.ts` | Unit tests (Node test runner) |
 
 ## Deployment
 
@@ -180,9 +181,9 @@ Google OAuth (if used) needs `https://krishihaat-c.vercel.app` as an authorized 
 
 - Google login is wired and configured but has not been verified end to end with real OAuth credentials.
 - Image upload goes through `POST /api/uploads/image` on the Express API, which holds the ImgBB key. During testing ImgBB rejected the configured key, so uploads fail until a valid key is set. Pasting an image URL works.
-- No automated tests.
+- Tests cover only the pure helpers (`redirect`, `batch-eligibility`); pages and auth flows are not covered yet. Run them with `npm test`.
 - The API JWT is stored in `localStorage`, which is a normal tradeoff but exposed to XSS.
 - External image hosts must be allowed in `next.config.ts` (`images.remotePatterns`).
 - Admin demo credentials are not documented in the repo.
 - Next.js development builds log an "instant navigation" diagnostic on dynamic dashboard routes. It does not affect rendering.
-- Password reset emails need an email provider. In development the reset link is printed in the server console.
+- Password reset emails need an email provider. In development the reset link is printed in the server console; in production the forgot-password page says the feature is unavailable instead of pretending an email was sent.

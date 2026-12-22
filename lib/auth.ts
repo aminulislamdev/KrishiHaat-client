@@ -57,11 +57,12 @@ export const auth = betterAuth({
     enabled: true,
     // BetterAuth needs a way to deliver the reset link. No mail provider is
     // configured in this project yet, so development prints the real link in
-    // the Next.js console. Production must plug in an email sender instead.
+    // the Next.js console. In production nothing is sent - the forgot-password
+    // page says so instead of pretending an email went out.
     sendResetPassword: async ({ user, url }) => {
       if (process.env.NODE_ENV === "production") {
         console.warn(
-          `[auth] Password reset requested for ${user.email}, but no email provider is configured.`
+          `[auth] Password reset requested for ${user.email}, but no email provider is configured - no email was sent.`
         );
         return;
       }

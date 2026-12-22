@@ -40,13 +40,18 @@ export default function OperatorDashboardPage() {
         }
 
         // Three independent API calls -> run them in parallel.
-        return Promise.all([getMe(token), getOperatorStats(token), getOperatorBatches(token)]);
+        // A bounded preview is enough for the next harvest + recent table.
+        return Promise.all([
+          getMe(token),
+          getOperatorStats(token),
+          getOperatorBatches(token, undefined, 1, 50),
+        ]);
       })
       .then(([profileData, statsData, batchesData]) => {
         if (cancelled) return;
         setProfile(profileData);
         setStats(statsData);
-        setBatches(batchesData);
+        setBatches(batchesData.batches);
       })
       .catch((err: unknown) => {
         if (!cancelled) {

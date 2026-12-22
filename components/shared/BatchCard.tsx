@@ -30,8 +30,8 @@ export function BatchCard({
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card">
       <div className="relative aspect-4/3 w-full overflow-hidden bg-muted">
         {batch.image ? (
-          // Plain img: batch images come from many external hosts (ImgBB, ...),
-          // so we avoid next/image remote host configuration here.
+          // External hosts are allow-listed in next.config.ts, so the
+          // optimizer stays on instead of falling back to a plain img.
           <Image
             src={batch.image}
             alt={batch.title ?? "Harvest batch"}

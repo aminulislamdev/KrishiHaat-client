@@ -2,10 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    // Seed crops use real photos hosted on Wikimedia Commons.
+    // Only hosts this app really uses - never a wildcard:
+    // - Wikimedia Commons: the seeded crop/batch photos.
+    // - i.ibb.co: the URL our own upload endpoint returns (ImgBB).
+    // - lh3.googleusercontent.com: Google account avatars stored by Google login.
     remotePatterns: [
       { protocol: "https", hostname: "upload.wikimedia.org" },
       { protocol: "https", hostname: "thumb.wikimedia.org" },
+      { protocol: "https", hostname: "i.ibb.co" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
     ],
   },
   /* config options here */

@@ -18,15 +18,26 @@ const formatDate = (value?: string) => {
   return Number.isNaN(date.getTime()) ? "-" : format(date, "d MMM yyyy");
 };
 
+// The only status moves the backend allows (open→dispatched/cancelled,
+// dispatched→delivered). The page confirms before calling the API.
+export type BatchStatusAction = "dispatched" | "delivered" | "cancelled";
+
 type BatchesTableProps = {
   batches: Batch[];
   onView: (id: string) => void;
   onEdit: (batch: Batch) => void;
   onDelete: (batch: Batch) => void;
+  onStatusChange: (batch: Batch, status: BatchStatusAction) => void;
 };
 
 // The operator's batches: real table on desktop, cards on mobile.
-export function BatchesTable({ batches, onView, onEdit, onDelete }: BatchesTableProps) {
+export function BatchesTable({
+  batches,
+  onView,
+  onEdit,
+  onDelete,
+  onStatusChange,
+}: BatchesTableProps) {
   // The backend only allows editing an open batch.
   const renderActions = (batch: Batch, isMobile = false) => (
     <div className={isMobile ? "mt-3 flex flex-wrap gap-2" : "flex flex-wrap gap-1"}>
@@ -42,6 +53,29 @@ export function BatchesTable({ batches, onView, onEdit, onDelete }: BatchesTable
       >
         Edit
       </Button>
+
+      {/* Status actions mirror the backend state machine exactly. */}
+      {batch.status === "open" && (
+        <>
+          <Button variant="outline" size="sm" onClick={() => onStatusChange(batch, "dispatched")}>
+            Dispatch
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-destructive"
+            onClick={() => onStatusChange(batch, "cancelled")}
+          >
+            Cancel
+          </Button>
+        </>
+      )}
+      {batch.status === "dispatched" && (
+        <Button variant="outline" size="sm" onClick={() => onStatusChange(batch, "delivered")}>
+          Deliver
+        </Button>
+      )}
+
       <Button variant="destructive" size="sm" onClick={() => onDelete(batch)}>
         Delete
       </Button>

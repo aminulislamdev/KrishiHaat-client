@@ -26,7 +26,10 @@ export default function ForgotPasswordPage() {
         </p>
 
         <div className="mt-6">
-          <ForgotPasswordForm />
+          {/* No email sender is configured for production yet. The form hides
+              itself there instead of pretending a link was sent; development
+              prints the real link in the Next.js console. */}
+          <ForgotPasswordForm emailEnabled={process.env.NODE_ENV !== "production"} />
         </div>
       </div>
 

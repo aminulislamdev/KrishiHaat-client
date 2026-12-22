@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/shared/Button";
 import {
@@ -11,6 +12,13 @@ import {
 import type { UserProfile } from "@/lib/api/users";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
+
+// Joined date from the API's createdAt (a bad value must not crash the table).
+const formatJoined = (value?: string) => {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "-" : format(date, "d MMM yyyy");
+};
 
 // Role pill colors: one map so every screen matches.
 const ROLE_STYLES: Record<string, string> = {
@@ -91,6 +99,7 @@ export function UsersTable({ users, onToggleVerification, updatingId }: UsersTab
               <TableHead>Name / farm</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>District</TableHead>
+              <TableHead>Joined</TableHead>
               <TableHead>Verification</TableHead>
               <TableHead>Controls</TableHead>
             </TableRow>
@@ -127,6 +136,9 @@ export function UsersTable({ users, onToggleVerification, updatingId }: UsersTab
                   <RoleBadge role={user.role} />
                 </TableCell>
                 <TableCell>{user.district ?? "-"}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">
+                  {formatJoined(user.createdAt)}
+                </TableCell>
                 <TableCell>
                   <VerificationBadge user={user} />
                 </TableCell>
@@ -152,6 +164,7 @@ export function UsersTable({ users, onToggleVerification, updatingId }: UsersTab
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{user.district ?? "-"}</span>
               {user.farmName && <span>{user.farmName}</span>}
+              <span>Joined {formatJoined(user.createdAt)}</span>
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-2">

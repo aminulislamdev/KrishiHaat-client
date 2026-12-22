@@ -19,6 +19,7 @@ export type Batch = {
   deliveryCharge?: number;
   status?: string;
   operatorName?: string;
+  // Only returned by operator/admin endpoints - the public API omits it.
   operatorEmail?: string;
   farmName?: string;
   createdAt?: string;
@@ -72,6 +73,9 @@ export type BatchOrder = {
 export type BatchOrdersResult = {
   batch: Batch;
   orders: BatchOrder[];
+  total: number;
+  page: number;
+  totalPages: number;
   summary: { totalOrders: number; totalKgSold: number; kgLeft: number; revenue: number };
 };
 
@@ -127,8 +131,16 @@ export const deleteBatch = async (token: string, id: string): Promise<Batch> => 
   return response.data;
 };
 
-// GET /api/batches/:id/orders - buyer list + summary of one own batch.
-export const getBatchOrders = async (token: string, id: string): Promise<BatchOrdersResult> => {
-  const response = await apiFetch<ApiEnvelope<BatchOrdersResult>>(`/batches/${id}/orders`, { token });
+// GET /api/batches/:id/orders - buyer list + summary of one own batch (paged).
+export const getBatchOrders = async (
+  token: string,
+  id: string,
+  page?: number,
+  limit?: number
+): Promise<BatchOrdersResult> => {
+  const response = await apiFetch<ApiEnvelope<BatchOrdersResult>>(`/batches/${id}/orders`, {
+    token,
+    params: { page, limit },
+  });
   return response.data;
 };

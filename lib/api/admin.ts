@@ -17,14 +17,36 @@ export type AdminStats = {
 
 export type AdminPaymentsResult = {
   payments: PaymentRecord[];
+  total: number;
+  page: number;
+  totalPages: number;
   totalValidRevenue: number;
 };
 
-// GET /api/admin/users - every user (optional role filter).
-export const getAdminUsers = async (token: string, role?: string): Promise<UserProfile[]> => {
-  const response = await apiFetch<ApiEnvelope<UserProfile[]>>("/admin/users", {
+export type AdminUsersResult = {
+  users: UserProfile[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+
+export type AdminBatchesResult = {
+  batches: Batch[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+
+// GET /api/admin/users - users (optional role filter + paging).
+export const getAdminUsers = async (
+  token: string,
+  role?: string,
+  page?: number,
+  limit?: number
+): Promise<AdminUsersResult> => {
+  const response = await apiFetch<ApiEnvelope<AdminUsersResult>>("/admin/users", {
     token,
-    params: { role },
+    params: { role, page, limit },
   });
   return response.data;
 };
@@ -43,23 +65,30 @@ export const verifyOperatorUser = async (
   return response.data;
 };
 
-// GET /api/admin/batches - every batch (read-only).
-export const getAdminBatches = async (token: string, status?: string): Promise<Batch[]> => {
-  const response = await apiFetch<ApiEnvelope<Batch[]>>("/admin/batches", {
+// GET /api/admin/batches - every batch, paged (read-only).
+export const getAdminBatches = async (
+  token: string,
+  status?: string,
+  page?: number,
+  limit?: number
+): Promise<AdminBatchesResult> => {
+  const response = await apiFetch<ApiEnvelope<AdminBatchesResult>>("/admin/batches", {
     token,
-    params: { status },
+    params: { status, page, limit },
   });
   return response.data;
 };
 
-// GET /api/admin/payments - every payment record + valid revenue.
+// GET /api/admin/payments - payment records, paged, + platform valid revenue.
 export const getAdminPayments = async (
   token: string,
-  status?: string
+  status?: string,
+  page?: number,
+  limit?: number
 ): Promise<AdminPaymentsResult> => {
   const response = await apiFetch<ApiEnvelope<AdminPaymentsResult>>("/admin/payments", {
     token,
-    params: { status },
+    params: { status, page, limit },
   });
   return response.data;
 };

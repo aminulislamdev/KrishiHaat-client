@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
-import { authClient, storeApiToken } from "@/lib/auth-client";
+import { authClient, clearToken, storeApiToken } from "@/lib/auth-client";
 import { DISTRICTS, dashboardFor } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { GoogleSignInButton } from "./GoogleSignInButton";
@@ -113,6 +113,11 @@ export function RegisterForm() {
 
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
+
+    // The OAuth redirect cannot store the new JWT, and an old token from a
+    // previous account must never be reused for this session - the global
+    // bootstrap mints a fresh one after the redirect.
+    clearToken();
 
     // Google users always get the "user" role on the server.
     const { error } = await authClient.signIn.social({

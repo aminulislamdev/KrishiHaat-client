@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { AdminTransactionsTable } from "@/components/dashboard/AdminTransactionsTable";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAdminPayments } from "@/lib/api/admin";
-import type { PaymentRecord } from "@/lib/api/payments";
+import { getAdminPayments, type AdminPaymentsResult } from "@/lib/api/admin";
 import { getToken } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -20,9 +20,9 @@ const STATUS_TABS = [
 
 // Platform transactions: every payment record and the settled revenue.
 export default function AdminTransactionsPage() {
-  const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [totalRevenue, setTotalRevenue] = useState(0);
+  const [result, setResult] = useState<AdminPaymentsResult | null>(null);
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,13 +39,11 @@ export default function AdminTransactionsPage() {
     setIsLoading(true);
     setError(null);
 
-    // The status filter runs on the server (?status=VALID|FAILED|CANCELLED).
+    // The status filter and paging run on the server (?status=&page=).
     // totalValidRevenue is always the whole platform total, never the filtered sum.
-    getAdminPayments(token, status || undefined)
+    getAdminPayments(token, status || undefined, page)
       .then((data) => {
-        if (isCancelled) return;
-        setPayments(data.payments);
-        setTotalRevenue(data.totalValidRevenue);
+        if (!isCancelled) setResult(data);
       })
       .catch((err: unknown) => {
         if (!isCancelled) setError(err instanceof Error ? err.message : "Could not load transactions");
@@ -57,7 +55,10 @@ export default function AdminTransactionsPage() {
     return () => {
       isCancelled = true;
     };
-  }, [status]);
+  }, [status, page]);
+
+  const payments = result?.payments ?? [];
+  const totalRevenue = result?.totalValidRevenue ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,7 +79,10 @@ export default function AdminTransactionsPage() {
           <button
             key={tab.value}
             type="button"
-            onClick={() => setStatus(tab.value)}
+            onClick={() => {
+              setPage(1);
+              setStatus(tab.value);
+            }}
             aria-pressed={status === tab.value}
             className={cn(
               "rounded-lg px-3 py-1.5 text-sm transition-colors",
@@ -132,6 +136,10 @@ export default function AdminTransactionsPage() {
 
       {!isLoading && !error && payments.length > 0 && (
         <AdminTransactionsTable payments={payments} />
+      )}
+
+      {!isLoading && !error && result && (
+        <PaginationControls page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
       )}
     </div>
   );

@@ -31,10 +31,11 @@ export default function UserDashboardPage() {
     }
 
     // Two independent API calls -> run them in parallel.
-    Promise.all([getMyStats(token), getMyOrders(token)])
+    // The overview only needs a bounded preview (the summary counts it).
+    Promise.all([getMyStats(token), getMyOrders(token, undefined, 1, 50)])
       .then(([statsData, ordersData]) => {
         setStats(statsData);
-        setOrders(ordersData);
+        setOrders(ordersData.orders);
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Could not load your dashboard")

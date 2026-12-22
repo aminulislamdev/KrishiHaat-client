@@ -28,6 +28,7 @@ export function AdminTransactionsTable({ payments }: { payments: PaymentRecord[]
             <TableRow>
               <TableHead>Transaction ID</TableHead>
               <TableHead>Buyer</TableHead>
+              <TableHead>Operator</TableHead>
               <TableHead>Crop</TableHead>
               <TableHead>Method</TableHead>
               <TableHead>Date</TableHead>
@@ -43,6 +44,7 @@ export function AdminTransactionsTable({ payments }: { payments: PaymentRecord[]
                   {payment.tranId ?? "-"}
                 </TableCell>
                 <TableCell className="max-w-40 truncate">{payment.buyerEmail ?? "-"}</TableCell>
+                <TableCell className="max-w-40 truncate">{payment.operatorEmail ?? "-"}</TableCell>
                 <TableCell className="max-w-36 truncate">{payment.cropName ?? "-"}</TableCell>
                 <TableCell className="capitalize">{payment.cardType ?? "-"}</TableCell>
                 <TableCell>{formatDate(payment.createdAt)}</TableCell>
@@ -73,6 +75,9 @@ export function AdminTransactionsTable({ payments }: { payments: PaymentRecord[]
               <span className="font-medium">BDT {(payment.amount ?? 0).toLocaleString()}</span>
             </div>
 
+            <p className="mt-1 truncate text-xs text-muted-foreground">
+              Operator: {payment.operatorEmail ?? "-"}
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {formatDate(payment.createdAt)}, {payment.cardType ?? "-"}
             </p>

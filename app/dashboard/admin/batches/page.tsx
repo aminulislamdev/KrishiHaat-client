@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { AdminBatchesTable } from "@/components/dashboard/AdminBatchesTable";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAdminBatches } from "@/lib/api/admin";
-import type { Batch } from "@/lib/api/batches";
+import { getAdminBatches, type AdminBatchesResult } from "@/lib/api/admin";
 import { getToken } from "@/lib/auth-client";
 import { BATCH_STATUSES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -22,8 +22,9 @@ const STATUS_TABS = [
 
 // Platform batch monitor: read-only oversight of every batch.
 export default function AdminBatchesPage() {
-  const [batches, setBatches] = useState<Batch[]>([]);
+  const [result, setResult] = useState<AdminBatchesResult | null>(null);
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,10 +41,10 @@ export default function AdminBatchesPage() {
     setIsLoading(true);
     setError(null);
 
-    // The status filter runs on the server (?status=).
-    getAdminBatches(token, status || undefined)
+    // The status filter and paging run on the server (?status=&page=).
+    getAdminBatches(token, status || undefined, page)
       .then((data) => {
-        if (!isCancelled) setBatches(data);
+        if (!isCancelled) setResult(data);
       })
       .catch((err: unknown) => {
         if (!isCancelled) setError(err instanceof Error ? err.message : "Could not load batches");
@@ -55,7 +56,9 @@ export default function AdminBatchesPage() {
     return () => {
       isCancelled = true;
     };
-  }, [status]);
+  }, [status, page]);
+
+  const batches = result?.batches ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -65,7 +68,10 @@ export default function AdminBatchesPage() {
           <button
             key={tab.value}
             type="button"
-            onClick={() => setStatus(tab.value)}
+            onClick={() => {
+              setPage(1);
+              setStatus(tab.value);
+            }}
             aria-pressed={status === tab.value}
             className={cn(
               "rounded-lg px-3 py-1.5 text-sm transition-colors",
@@ -118,6 +124,10 @@ export default function AdminBatchesPage() {
       )}
 
       {!isLoading && !error && batches.length > 0 && <AdminBatchesTable batches={batches} />}
+
+      {!isLoading && !error && result && (
+        <PaginationControls page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
+      )}
     </div>
   );
 }

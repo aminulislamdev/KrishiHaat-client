@@ -32,6 +32,7 @@ export function AdminBatchesTable({ batches }: { batches: Batch[] }) {
               <TableHead>Batch</TableHead>
               <TableHead>Farm operator</TableHead>
               <TableHead>District</TableHead>
+              <TableHead>Harvest</TableHead>
               <TableHead>Reserved / total</TableHead>
               <TableHead>Price / kg</TableHead>
               <TableHead>Status</TableHead>
@@ -53,6 +54,9 @@ export function AdminBatchesTable({ batches }: { batches: Batch[] }) {
                   </TableCell>
                   <TableCell className="max-w-40 truncate">{batch.farmName ?? "-"}</TableCell>
                   <TableCell>{batch.district ?? "-"}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {formatDate(batch.harvestDate)}
+                  </TableCell>
                   <TableCell>
                     {totalKg - availableKg} / {totalKg} kg
                   </TableCell>

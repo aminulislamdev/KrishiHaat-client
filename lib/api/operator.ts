@@ -10,11 +10,24 @@ export type OperatorStats = {
   totalRevenue: number;
 };
 
-// GET /api/operator/batches - the operator's own batches.
-export const getOperatorBatches = async (token: string, status?: string): Promise<Batch[]> => {
-  const response = await apiFetch<ApiEnvelope<Batch[]>>("/operator/batches", {
+// One page of the operator's own batches.
+export type OperatorBatchesResult = {
+  batches: Batch[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+
+// GET /api/operator/batches - the operator's own batches (status filter + paging).
+export const getOperatorBatches = async (
+  token: string,
+  status?: string,
+  page?: number,
+  limit?: number
+): Promise<OperatorBatchesResult> => {
+  const response = await apiFetch<ApiEnvelope<OperatorBatchesResult>>("/operator/batches", {
     token,
-    params: { status },
+    params: { status, page, limit },
   });
   return response.data;
 };

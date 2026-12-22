@@ -37,13 +37,16 @@ export default function AdminDashboardPage() {
         }
 
         // Three independent admin endpoints -> run them in parallel.
-        return Promise.all([getAdminStats(token), getAdminBatches(token), getAdminPayments(token)]).then(
-          ([statsData, batchesData, paymentsData]) => {
-            setStats(statsData);
-            setBatches(batchesData);
-            setPayments(paymentsData.payments);
-          }
-        );
+        // The activity panel only needs the newest page of each list.
+        return Promise.all([
+          getAdminStats(token),
+          getAdminBatches(token, undefined, 1, 20),
+          getAdminPayments(token, undefined, 1, 20),
+        ]).then(([statsData, batchesData, paymentsData]) => {
+          setStats(statsData);
+          setBatches(batchesData.batches);
+          setPayments(paymentsData.payments);
+        });
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : "Could not load the admin overview")

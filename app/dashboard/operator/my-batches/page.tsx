@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { BatchesTable } from "@/components/dashboard/BatchesTable";
+import { BatchesTable, type BatchStatusAction } from "@/components/dashboard/BatchesTable";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { EditBatchDialog } from "@/components/dashboard/EditBatchDialog";
 import { ViewBatchDialog } from "@/components/dashboard/ViewBatchDialog";
 import { Button } from "@/components/shared/Button";
@@ -12,17 +13,17 @@ import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Select } from "@/components/shared/Select";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Batch } from "@/lib/api/batches";
-import { deleteBatch } from "@/lib/api/batches";
-import { getOperatorBatches } from "@/lib/api/operator";
+import { deleteBatch, updateBatchStatus, type Batch } from "@/lib/api/batches";
+import { getOperatorBatches, type OperatorBatchesResult } from "@/lib/api/operator";
 import { getToken } from "@/lib/auth-client";
 import { BATCH_STATUSES } from "@/lib/constants";
 
 // My Batches: the operator's own harvests with View, Edit and Delete.
 // Only the status filter exists on the API, so no search or pagination here.
 export default function MyBatchesPage() {
-  const [batches, setBatches] = useState<Batch[]>([]);
+  const [result, setResult] = useState<OperatorBatchesResult | null>(null);
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -32,6 +33,13 @@ export default function MyBatchesPage() {
   const [editBatch, setEditBatch] = useState<Batch | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Which batch is waiting for which status change (confirmed in a modal).
+  const [statusTarget, setStatusTarget] = useState<{
+    batch: Batch;
+    status: BatchStatusAction;
+  } | null>(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -55,11 +63,11 @@ export default function MyBatchesPage() {
         if (isCancelled) return;
         setIsLoading(true);
         setError(null);
-        // The status filter runs on the server (?status=...).
-        return getOperatorBatches(token, status || undefined);
+        // The status filter and paging run on the server (?status=&page=).
+        return getOperatorBatches(token, status || undefined, page);
       })
       .then((data) => {
-        if (!isCancelled && data) setBatches(data);
+        if (!isCancelled && data) setResult(data);
       })
       .catch((err: unknown) => {
         if (!isCancelled) {
@@ -73,10 +81,64 @@ export default function MyBatchesPage() {
     return () => {
       isCancelled = true;
     };
-  }, [status, reloadKey]);
+  }, [status, page, reloadKey]);
 
-  // Bump the key to fetch the list again after an edit or a delete.
+  const batches = result?.batches ?? [];
+
+  // Bump the key to fetch the list again after an edit, delete or status change.
   const refresh = () => setReloadKey((key) => key + 1);
+
+  // The modal text for the pending status change (null when nothing is pending).
+  const statusCopy =
+    statusTarget?.status === "dispatched"
+      ? {
+          title: "Mark this batch as dispatched?",
+          description:
+            "The batch leaves the farm and every confirmed order of this batch moves to dispatched. This cannot be undone.",
+          confirm: "Dispatch batch",
+        }
+      : statusTarget?.status === "delivered"
+        ? {
+            title: "Mark this batch as delivered?",
+            description:
+              "Every dispatched order of this batch is marked delivered. This is the final state of the batch.",
+            confirm: "Mark delivered",
+          }
+        : statusTarget?.status === "cancelled"
+          ? {
+              title: "Cancel this batch?",
+              description:
+                "Confirmed orders will be cancelled and their payments marked Refund Pending, because the money must be refunded. This cannot be undone.",
+              confirm: "Cancel batch",
+            }
+          : null;
+
+  // The backend re-checks ownership, the current status and the allowed
+  // transitions, so a stale table can never force an invalid change.
+  const handleStatusChange = async () => {
+    if (!statusTarget) return;
+
+    const token = getToken();
+    if (!token) {
+      toast.error("Please log in again.");
+      return;
+    }
+
+    const { batch, status: nextStatus } = statusTarget;
+
+    setIsUpdatingStatus(true);
+    try {
+      await updateBatchStatus(token, batch._id, nextStatus);
+      toast.success(`Batch marked ${nextStatus}`);
+      setStatusTarget(null);
+      refresh();
+    } catch (err) {
+      // e.g. 400 "Cannot change a batch from delivered to dispatched"
+      toast.error(err instanceof Error ? err.message : "Could not update the batch status");
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -107,7 +169,10 @@ export default function MyBatchesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Select
           value={status}
-          onChange={(event) => setStatus(event.target.value)}
+          onChange={(event) => {
+            setPage(1);
+            setStatus(event.target.value);
+          }}
           className="sm:w-48"
           aria-label="Filter by status"
         >
@@ -179,7 +244,12 @@ export default function MyBatchesPage() {
           onView={setViewBatchId}
           onEdit={setEditBatch}
           onDelete={setDeleteTarget}
+          onStatusChange={(batch, nextStatus) => setStatusTarget({ batch, status: nextStatus })}
         />
+      )}
+
+      {!isLoading && !error && result && (
+        <PaginationControls page={result.page} totalPages={result.totalPages} onPageChange={setPage} />
       )}
 
       {/* Dialogs */}
@@ -192,6 +262,17 @@ export default function MyBatchesPage() {
           setEditBatch(null);
           refresh();
         }}
+      />
+
+      <ConfirmModal
+        open={Boolean(statusTarget)}
+        onOpenChange={(open) => {
+          if (!open) setStatusTarget(null);
+        }}
+        title={statusCopy?.title ?? "Update batch status?"}
+        description={statusCopy?.description}
+        confirmLabel={isUpdatingStatus ? "Updating..." : (statusCopy?.confirm ?? "Confirm")}
+        onConfirm={handleStatusChange}
       />
 
       <ConfirmModal

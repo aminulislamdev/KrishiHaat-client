@@ -13,6 +13,9 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
+    // The node:test files import their target with an explicit .ts extension
+    // (Node's ESM resolver needs it). No code is emitted anyway.
+    "allowImportingTsExtensions": true,
     "plugins": [
       {
         "name": "next"

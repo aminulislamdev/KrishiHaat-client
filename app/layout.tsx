@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import { ApiTokenBootstrap } from "@/components/auth/ApiTokenBootstrap";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -35,6 +36,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        {/* OAuth redirects cannot store the API JWT themselves - this does it. */}
+        <ApiTokenBootstrap />
         {children}
         {/* sonner shows every success/error toast */}
         <Toaster richColors position="top-right" />
