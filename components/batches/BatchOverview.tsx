@@ -4,6 +4,7 @@ import { CalendarDays, MapPin, Package, Scale, Store, Truck } from "lucide-react
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import type { Batch } from "@/lib/api/batches";
+import { displayBatchStatus } from "@/lib/batch-eligibility";
 
 
 // Format a date safely (a bad value must not crash the page).
@@ -40,7 +41,7 @@ export function BatchOverview({ batch }: { batch: Batch }) {
         )}
 
         <div className="absolute top-4 left-4 flex gap-2">
-          {batch.status && <StatusBadge status={batch.status} />}
+          {batch.status && <StatusBadge status={displayBatchStatus(batch)} />}
           {availableKg === 0 && <Badge className="bg-destructive text-white">Sold Out</Badge>}
         </div>
       </div>

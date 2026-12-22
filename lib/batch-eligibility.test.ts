@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { isOrderableBatch, pickHomeBatches } from "./batch-eligibility.ts";
+import {
+  displayBatchStatus,
+  isHarvestExpired,
+  isOrderableBatch,
+  pickHomeBatches,
+} from "./batch-eligibility.ts";
 
 const now = Date.UTC(2026, 11, 22, 12);
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,6 +21,44 @@ describe("isOrderableBatch", () => {
     assert.equal(isOrderableBatch({ _id: "c", availableKg: 5, harvestDate: at(1) }, now), true);
     assert.equal(isOrderableBatch({ _id: "d", availableKg: 5 }, now), true);
     assert.equal(isOrderableBatch({ _id: "e", availableKg: 5, harvestDate: "broken" }, now), true);
+  });
+});
+
+describe("isHarvestExpired (Asia/Dhaka)", () => {
+  const harvest = "2027-01-01T00:00:00.000Z"; // 06:00 Dhaka on Jan 1
+
+  test("before and during the harvest day it is not expired", () => {
+    assert.equal(isHarvestExpired(harvest, new Date("2026-12-31T23:00:00.000Z").getTime()), false);
+    assert.equal(isHarvestExpired(harvest, new Date("2027-01-01T17:59:59.999Z").getTime()), false);
+  });
+
+  test("from the next Dhaka day it is expired", () => {
+    assert.equal(isHarvestExpired(harvest, new Date("2027-01-01T18:00:00.000Z").getTime()), true);
+  });
+
+  test("missing and broken dates stay usable", () => {
+    assert.equal(isHarvestExpired(undefined, now), false);
+    assert.equal(isHarvestExpired("broken", now), false);
+  });
+});
+
+describe("displayBatchStatus", () => {
+  test("an open batch past its harvest day reads as expired", () => {
+    assert.equal(
+      displayBatchStatus({ _id: "a", status: "open", harvestDate: at(-1) }, now),
+      "expired"
+    );
+    assert.equal(
+      displayBatchStatus({ _id: "b", status: "open", harvestDate: at(1) }, now),
+      "open"
+    );
+  });
+
+  test("other statuses are never masked", () => {
+    assert.equal(
+      displayBatchStatus({ _id: "c", status: "dispatched", harvestDate: at(-1) }, now),
+      "dispatched"
+    );
   });
 });
 

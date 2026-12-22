@@ -10,6 +10,7 @@ The Express backend lives in `../api` and owns all domain data, prices, stock an
 - BetterAuth accounts: email/password registration and login, Google sign-in wiring, logout, session guards.
 - JWT bridge: the server exchanges a BetterAuth session for the API token.
 - Role-based dashboards for buyers, operators and admins.
+- Operator My Batches as a fully clickable card grid (search, status filter, sorting, pagination, status actions and soft delete) plus a batch details page with the customer order list and inventory summary.
 - Shared profile page with editing for every role.
 - AI harvest assistant chat and an AI batch description writer.
 - Stripe Checkout entry and the payment success, fail and cancel result pages.
@@ -127,8 +128,8 @@ Registration can create only buyers or operators. Admin accounts are provisioned
 
 ## Payment flow and result pages
 
-1. The buyer submits the order form on a batch page. `POST /api/orders` creates the order and a Stripe Checkout Session, then the browser is redirected to Stripe.
-2. Stripe returns to `/payment/success?session_id=...`. That page calls `GET /api/payments/verify/:sessionId` and shows the real order state: confirmed, still pending, or sold out with `refund_pending`.
+1. The buyer submits the order form on a batch page. `POST /api/orders` reserves the kg (the available quantity decreases immediately), creates the order and a Stripe Checkout Session, then the browser is redirected to Stripe.
+2. Stripe returns to `/payment/success?session_id=...`. That page calls `GET /api/payments/verify/:sessionId` and shows the real order state: confirmed, still pending, or sold out with `refund_pending`. A failed or expired payment releases the reservation exactly once.
 3. `/payment/cancel` reads the `order_id` the API puts in `cancel_url`, loads that order through `GET /api/orders/:id` and shows its real state. `/payment/fail?order_id=...` does the same and is linked from failed orders.
 4. The server's webhook confirms payments independently, so the success page is never trusted on its own.
 

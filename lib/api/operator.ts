@@ -21,13 +21,12 @@ export type OperatorBatchesResult = {
 // GET /api/operator/batches - the operator's own batches (status filter + paging).
 export const getOperatorBatches = async (
   token: string,
-  status?: string,
-  page?: number,
-  limit?: number
+  options: { status?: string; page?: number; limit?: number; search?: string; sort?: string } = {}
 ): Promise<OperatorBatchesResult> => {
+  const { status, page, limit, search, sort } = options;
   const response = await apiFetch<ApiEnvelope<OperatorBatchesResult>>("/operator/batches", {
     token,
-    params: { status, page, limit },
+    params: { status, page, limit, search, sort },
   });
   return response.data;
 };

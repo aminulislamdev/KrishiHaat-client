@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const STATUS_STYLES: Record<string, string> = {
   // Batch
   open: "border-success/30 bg-success/15 text-success",
+  expired: "border-warning/30 bg-warning/15 text-warning",
   dispatched: "border-primary/30 bg-primary/15 text-primary",
   delivered: "border-success/30 bg-success/15 text-success",
   cancelled: "border-destructive/30 bg-destructive/10 text-destructive",

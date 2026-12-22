@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import type { Batch } from "@/lib/api/batches";
+import { displayBatchStatus } from "@/lib/batch-eligibility";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
   Table,
@@ -57,7 +58,7 @@ export function BatchActivityTable({ batches }: { batches: Batch[] }) {
                   </TableCell>
                   <TableCell>BDT {(batch.pricePerKg ?? 0).toLocaleString()}</TableCell>
                   <TableCell>
-                    <StatusBadge status={batch.status ?? "open"} />
+                    <StatusBadge status={displayBatchStatus(batch)} />
                   </TableCell>
                 </TableRow>
               );

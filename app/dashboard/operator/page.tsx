@@ -44,7 +44,7 @@ export default function OperatorDashboardPage() {
         return Promise.all([
           getMe(token),
           getOperatorStats(token),
-          getOperatorBatches(token, undefined, 1, 50),
+          getOperatorBatches(token, { page: 1, limit: 50 }),
         ]);
       })
       .then(([profileData, statsData, batchesData]) => {

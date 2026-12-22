@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Batch } from "@/lib/api/batches";
+import { isHarvestExpired } from "@/lib/batch-eligibility";
 import Image from "next/image";
 
 // Format the harvest date safely (a bad value must not crash the card).
@@ -25,6 +26,8 @@ export function BatchCard({
   harvestLabel?: string;
 }) {
   const isSoldOut = (batch.availableKg ?? 0) === 0;
+  // The harvest day is inclusive; from the next Dhaka day the batch is expired.
+  const isExpired = batch.status === "open" && isHarvestExpired(batch.harvestDate);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card">
@@ -45,8 +48,12 @@ export function BatchCard({
           </div>
         )}
 
-        {isSoldOut && (
-          <Badge className="absolute top-3 right-3 bg-destructive text-white">Sold Out</Badge>
+        {isExpired ? (
+          <Badge className="absolute top-3 right-3 bg-muted text-foreground">Expired</Badge>
+        ) : (
+          isSoldOut && (
+            <Badge className="absolute top-3 right-3 bg-destructive text-white">Sold Out</Badge>
+          )
         )}
       </div>
 

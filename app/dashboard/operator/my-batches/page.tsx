@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
-import { BatchesTable, type BatchStatusAction } from "@/components/dashboard/BatchesTable";
-import { PaginationControls } from "@/components/batches/PaginationControls";
 import { EditBatchDialog } from "@/components/dashboard/EditBatchDialog";
-import { ViewBatchDialog } from "@/components/dashboard/ViewBatchDialog";
+import {
+  OperatorBatchCard,
+  type BatchStatusAction,
+} from "@/components/dashboard/OperatorBatchCard";
+import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Input } from "@/components/shared/Input";
 import { Select } from "@/components/shared/Select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { deleteBatch, updateBatchStatus, type Batch } from "@/lib/api/batches";
@@ -18,18 +21,28 @@ import { getOperatorBatches, type OperatorBatchesResult } from "@/lib/api/operat
 import { getToken } from "@/lib/auth-client";
 import { BATCH_STATUSES } from "@/lib/constants";
 
-// My Batches: the operator's own harvests with View, Edit and Delete.
-// Only the status filter exists on the API, so no search or pagination here.
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "harvest-soonest", label: "Harvest: soonest" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" },
+];
+
+// My Batches: the operator's own harvests as a card grid. Every card opens
+// its details page; search, filters, sorting and paging run on the server.
 export default function MyBatchesPage() {
   const [result, setResult] = useState<OperatorBatchesResult | null>(null);
   const [status, setStatus] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Dialog state: which batch is open in which dialog.
-  const [viewBatchId, setViewBatchId] = useState<string | null>(null);
+  // Dialog state.
   const [editBatch, setEditBatch] = useState<Batch | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Batch | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -63,8 +76,12 @@ export default function MyBatchesPage() {
         if (isCancelled) return;
         setIsLoading(true);
         setError(null);
-        // The status filter and paging run on the server (?status=&page=).
-        return getOperatorBatches(token, status || undefined, page);
+        return getOperatorBatches(token, {
+          status: status || undefined,
+          page,
+          search: search || undefined,
+          sort,
+        });
       })
       .then((data) => {
         if (!isCancelled && data) setResult(data);
@@ -81,9 +98,10 @@ export default function MyBatchesPage() {
     return () => {
       isCancelled = true;
     };
-  }, [status, page, reloadKey]);
+  }, [status, search, sort, page, reloadKey]);
 
   const batches = result?.batches ?? [];
+  const hasFilters = Boolean(status || search);
 
   // Bump the key to fetch the list again after an edit, delete or status change.
   const refresh = () => setReloadKey((key) => key + 1);
@@ -108,13 +126,13 @@ export default function MyBatchesPage() {
           ? {
               title: "Cancel this batch?",
               description:
-                "Confirmed orders will be cancelled and their payments marked Refund Pending, because the money must be refunded. This cannot be undone.",
+                "Unpaid reservations are released and confirmed orders are cancelled with their payments marked Refund Pending, because the money must be refunded. This cannot be undone.",
               confirm: "Cancel batch",
             }
           : null;
 
   // The backend re-checks ownership, the current status and the allowed
-  // transitions, so a stale table can never force an invalid change.
+  // transitions, so a stale card can never force an invalid change.
   const handleStatusChange = async () => {
     if (!statusTarget) return;
 
@@ -163,39 +181,89 @@ export default function MyBatchesPage() {
     }
   };
 
+  const clearFilters = () => {
+    setPage(1);
+    setStatus("");
+    setSearch("");
+    setSearchText("");
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Select
-          value={status}
-          onChange={(event) => {
+      {/* Toolbar: search, filters, sort and the create action */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
             setPage(1);
-            setStatus(event.target.value);
+            setSearch(searchText.trim());
           }}
-          className="sm:w-48"
-          aria-label="Filter by status"
+          className="flex gap-2"
         >
-          <option value="">All statuses</option>
-          {BATCH_STATUSES.map((option) => (
-            <option key={option} value={option}>
-              {option.charAt(0).toUpperCase() + option.slice(1)}
-            </option>
-          ))}
-        </Select>
-
-        <Link href="/dashboard/operator/add-batch">
-          <Button className="w-full gap-2 sm:w-auto">
-            <Plus className="size-4" /> Add Batch
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              placeholder="Search by batch title or crop..."
+              className="pl-9"
+              aria-label="Search batches"
+            />
+          </div>
+          <Button type="submit" variant="secondary">
+            Search
           </Button>
-        </Link>
+        </form>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Select
+              value={status}
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value);
+              }}
+              className="sm:w-44"
+              aria-label="Filter by status"
+            >
+              <option value="">All statuses</option>
+              {BATCH_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {option.charAt(0).toUpperCase() + option.slice(1)}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              value={sort}
+              onChange={(event) => {
+                setPage(1);
+                setSort(event.target.value);
+              }}
+              className="sm:w-48"
+              aria-label="Sort batches"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <Link href="/dashboard/operator/add-batch">
+            <Button className="w-full gap-2 sm:w-auto">
+              <Plus className="size-4" /> Add Batch
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Loading */}
       {isLoading && (
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} className="h-12 w-full" />
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Skeleton key={index} className="h-96 rounded-xl" />
           ))}
         </div>
       )}
@@ -213,15 +281,15 @@ export default function MyBatchesPage() {
         />
       )}
 
-      {/* Empty: no batches at all, or no match for the status filter */}
-      {!isLoading && !error && batches.length === 0 &&
-        (status ? (
+      {/* Empty: no batches at all, or no match for the filters */}
+      {!isLoading && !error && batches.length === 0 && (
+        hasFilters ? (
           <EmptyState
-            title="No batches with this status"
-            description="Try another status filter."
+            title="No batches match your filters"
+            description="Try another search term or status."
             action={
-              <Button variant="outline" onClick={() => setStatus("")}>
-                Clear filter
+              <Button variant="outline" onClick={clearFilters}>
+                Clear filters
               </Button>
             }
           />
@@ -235,17 +303,24 @@ export default function MyBatchesPage() {
               </Link>
             }
           />
-        ))}
+        )
+      )}
 
-      {/* Results */}
+      {/* Results: full card grid */}
       {!isLoading && !error && batches.length > 0 && (
-        <BatchesTable
-          batches={batches}
-          onView={setViewBatchId}
-          onEdit={setEditBatch}
-          onDelete={setDeleteTarget}
-          onStatusChange={(batch, nextStatus) => setStatusTarget({ batch, status: nextStatus })}
-        />
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {batches.map((batch) => (
+            <OperatorBatchCard
+              key={batch._id}
+              batch={batch}
+              onEdit={setEditBatch}
+              onDelete={setDeleteTarget}
+              onStatusChange={(target, nextStatus) =>
+                setStatusTarget({ batch: target, status: nextStatus })
+              }
+            />
+          ))}
+        </div>
       )}
 
       {!isLoading && !error && result && (
@@ -253,8 +328,6 @@ export default function MyBatchesPage() {
       )}
 
       {/* Dialogs */}
-      <ViewBatchDialog batchId={viewBatchId} onClose={() => setViewBatchId(null)} />
-
       <EditBatchDialog
         batch={editBatch}
         onClose={() => setEditBatch(null)}
@@ -283,7 +356,7 @@ export default function MyBatchesPage() {
         title="Delete this batch?"
         description={
           deleteTarget
-            ? `"${deleteTarget.title}" will be removed permanently. This only works while the batch has no confirmed orders.`
+            ? `"${deleteTarget.title}" will be hidden from the app. Its orders and payment history are kept. This only works while the batch has no confirmed orders or active reservations.`
             : undefined
         }
         confirmLabel={isDeleting ? "Deleting..." : "Delete"}

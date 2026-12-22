@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import type { Batch } from "@/lib/api/batches";
+import { displayBatchStatus } from "@/lib/batch-eligibility";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
@@ -63,7 +64,7 @@ export function AdminBatchesTable({ batches }: { batches: Batch[] }) {
                   <TableCell>BDT {(batch.pricePerKg ?? 0).toLocaleString()}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      <StatusBadge status={batch.status ?? "open"} />
+                      <StatusBadge status={displayBatchStatus(batch)} />
                       {availableKg === 0 && (
                         <Badge variant="outline" className="border-destructive/30 bg-destructive/10 text-destructive">
                           Sold out
@@ -93,7 +94,7 @@ export function AdminBatchesTable({ batches }: { batches: Batch[] }) {
                     {batch.farmName ?? "-"}, {batch.district ?? "-"}
                   </p>
                 </div>
-                <StatusBadge status={batch.status ?? "open"} />
+                <StatusBadge status={displayBatchStatus(batch)} />
               </div>
 
               <div className="mt-3 flex items-center justify-between text-sm">

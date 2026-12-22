@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import type { BatchOrder } from "@/lib/api/batches";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
@@ -14,7 +15,15 @@ const shortId = (id: string) => "#" + id.slice(-6).toUpperCase();
 
 const formatAmount = (value?: number) => "BDT " + (value ?? 0).toLocaleString();
 
-// The buyers of one batch: a real table on desktop, cards on mobile.
+const formatDate = (value?: string) => {
+  if (!value) return "-";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "-" : format(date, "d MMM yyyy");
+};
+
+// The customers of one batch: a real table on desktop, cards on mobile.
+// Every value is stored on the order - the inventory column says whether the
+// order's kg are still reserved, confirmed, or already released.
 export function BatchBuyerList({ orders }: { orders: BatchOrder[] }) {
   return (
     <>
@@ -23,13 +32,16 @@ export function BatchBuyerList({ orders }: { orders: BatchOrder[] }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Order ID</TableHead>
-              <TableHead>Buyer</TableHead>
+              <TableHead>Order</TableHead>
+              <TableHead>Customer</TableHead>
               <TableHead>Delivery</TableHead>
               <TableHead>Qty</TableHead>
+              <TableHead>Price/kg</TableHead>
               <TableHead>Amount</TableHead>
-              <TableHead>Payment</TableHead>
+              <TableHead>Date</TableHead>
               <TableHead>Order status</TableHead>
+              <TableHead>Payment</TableHead>
+              <TableHead>Inventory</TableHead>
             </TableRow>
           </TableHeader>
 
@@ -42,6 +54,9 @@ export function BatchBuyerList({ orders }: { orders: BatchOrder[] }) {
                 <TableCell>
                   <p className="font-medium">{order.buyerName ?? "-"}</p>
                   <p className="text-xs text-muted-foreground">{order.buyerPhone ?? "-"}</p>
+                  <p className="max-w-40 truncate text-xs text-muted-foreground">
+                    {order.buyerEmail ?? "-"}
+                  </p>
                 </TableCell>
                 <TableCell>
                   <p>{order.deliveryDistrict ?? "-"}</p>
@@ -49,13 +64,20 @@ export function BatchBuyerList({ orders }: { orders: BatchOrder[] }) {
                     {order.deliveryAddress ?? "-"}
                   </p>
                 </TableCell>
-                <TableCell>{order.quantityKg ?? 0} kg</TableCell>
-                <TableCell>{formatAmount(order.totalAmount)}</TableCell>
+                <TableCell className="whitespace-nowrap">{order.quantityKg ?? 0} kg</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  BDT {(order.pricePerKg ?? 0).toLocaleString()}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{formatAmount(order.totalAmount)}</TableCell>
+                <TableCell className="whitespace-nowrap">{formatDate(order.createdAt)}</TableCell>
+                <TableCell>
+                  <StatusBadge status={order.status ?? "pending"} />
+                </TableCell>
                 <TableCell>
                   <StatusBadge status={order.paymentStatus ?? "unpaid"} />
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={order.status ?? "pending"} />
+                  <StatusBadge status={order.inventoryStatus ?? "none"} />
                 </TableCell>
               </TableRow>
             ))}
@@ -81,13 +103,20 @@ export function BatchBuyerList({ orders }: { orders: BatchOrder[] }) {
               {order.deliveryDistrict ?? "-"}, {order.deliveryAddress ?? "-"}
             </p>
 
-            <div className="mt-3 flex items-center justify-between text-sm">
+            <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
               <span>{order.quantityKg ?? 0} kg</span>
-              <span className="font-medium">{formatAmount(order.totalAmount)}</span>
+              <span className="text-right font-medium">{formatAmount(order.totalAmount)}</span>
+              <span className="text-xs text-muted-foreground">
+                BDT {(order.pricePerKg ?? 0).toLocaleString()} /kg
+              </span>
+              <span className="text-right text-xs text-muted-foreground">
+                {formatDate(order.createdAt)}
+              </span>
             </div>
 
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap items-center gap-1">
               <StatusBadge status={order.paymentStatus ?? "unpaid"} />
+              <StatusBadge status={order.inventoryStatus ?? "none"} />
             </div>
           </li>
         ))}

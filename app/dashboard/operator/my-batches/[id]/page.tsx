@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { format } from "date-fns";
 import { ArrowLeft, Scale, Users, Wallet } from "lucide-react";
+import { displayBatchStatus } from "@/lib/batch-eligibility";
 import { BatchBuyerList } from "@/components/dashboard/BatchBuyerList";
 import { PaginationControls } from "@/components/batches/PaginationControls";
 import { Button } from "@/components/shared/Button";
@@ -72,8 +74,10 @@ export default function BatchOrdersPage() {
   const summary = result?.summary;
 
   const totalKg = batch?.totalKg ?? 0;
-  const soldKg = summary?.totalKgSold ?? 0;
-  const filledPercent = totalKg > 0 ? Math.round((soldKg / totalKg) * 100) : 0;
+  const reservedKg = summary?.reservedKg ?? summary?.totalKgSold ?? 0;
+  const confirmedKg = summary?.confirmedKg ?? 0;
+  const availableKg = summary?.availableKg ?? batch?.availableKg ?? 0;
+  const filledPercent = totalKg > 0 ? Math.round((reservedKg / totalKg) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -112,49 +116,75 @@ export default function BatchOrdersPage() {
 
       {!isLoading && !error && result && (
         <>
-          {/* Summary */}
-          <section className="rounded-xl border border-border bg-card p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Harvest batch</p>
-                <p className="truncate font-heading text-xl">{batch?.title ?? "-"}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Scheduled harvest: {formatDate(batch?.harvestDate)}
-                </p>
+          {/* Summary: inventory numbers come from the API summary */}
+          <section className="overflow-hidden rounded-xl border border-border bg-card">
+            {batch?.image && (
+              <div className="relative aspect-16/7 w-full bg-muted">
+                <Image
+                  src={batch.image}
+                  alt={batch.title ?? "Harvest batch"}
+                  fill
+                  sizes="(min-width: 1024px) 60vw, 100vw"
+                  className="object-cover"
+                />
               </div>
-              <StatusBadge status={batch?.status ?? "open"} />
-            </div>
+            )}
 
-            <div className="mt-5 grid gap-5 sm:grid-cols-3">
-              <div>
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Scale className="size-3.5" /> Reserved quantity
-                </p>
-                <p className="mt-1 font-heading text-xl">
-                  {soldKg} / {totalKg} kg
-                </p>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${filledPercent}%` }} />
+            <div className="p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">
+                    {batch?.cropName ?? "Harvest batch"}
+                  </p>
+                  <p className="truncate font-heading text-xl">{batch?.title ?? "-"}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Scheduled harvest: {formatDate(batch?.harvestDate)} · Price per kg: BDT{" "}
+                    {(batch?.pricePerKg ?? 0).toLocaleString()}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {filledPercent}% filled, {summary?.kgLeft ?? 0} kg left
-                </p>
+                <StatusBadge status={displayBatchStatus(batch ?? { _id: "" })} />
               </div>
 
-              <div>
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Wallet className="size-3.5" /> Total confirmed sales
-                </p>
-                <p className="mt-1 font-heading text-xl">
-                  BDT {(summary?.revenue ?? 0).toLocaleString()}
-                </p>
-              </div>
+              <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Scale className="size-3.5" /> Reserved quantity
+                  </p>
+                  <p className="mt-1 font-heading text-xl">
+                    {reservedKg} / {totalKg} kg
+                  </p>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${filledPercent}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{filledPercent}% reserved</p>
+                </div>
 
-              <div>
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Users className="size-3.5" /> Buyers
-                </p>
-                <p className="mt-1 font-heading text-xl">{summary?.totalOrders ?? 0}</p>
+                <div>
+                  <p className="text-xs text-muted-foreground">Confirmed quantity</p>
+                  <p className="mt-1 font-heading text-xl">{confirmedKg} kg</p>
+                  <p className="mt-1 text-xs text-muted-foreground">from paid orders</p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-muted-foreground">Available quantity</p>
+                  <p className="mt-1 font-heading text-xl">{availableKg} kg</p>
+                  <p className="mt-1 text-xs text-muted-foreground">still orderable</p>
+                </div>
+
+                <div>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Wallet className="size-3.5" /> Confirmed sales
+                  </p>
+                  <p className="mt-1 font-heading text-xl">
+                    BDT {(summary?.revenue ?? 0).toLocaleString()}
+                  </p>
+                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                    <Users className="size-3.5" /> {summary?.totalOrders ?? 0} orders
+                  </p>
+                </div>
               </div>
             </div>
           </section>

@@ -23,6 +23,12 @@ export type Batch = {
   operatorEmail?: string;
   farmName?: string;
   createdAt?: string;
+
+  // Inventory numbers computed by the operator API:
+  // reserved = kg no longer available (pending reservations + paid sales),
+  // confirmed = the paid part of it.
+  reservedKg?: number;
+  confirmedKg?: number;
 };
 
 // What GET /api/batches returns inside data.
@@ -64,9 +70,11 @@ export type BatchOrder = {
   deliveryDistrict?: string;
   deliveryAddress?: string;
   quantityKg?: number;
+  pricePerKg?: number;
   totalAmount?: number;
   status?: string;
   paymentStatus?: string;
+  inventoryStatus?: string;
   createdAt?: string;
 };
 
@@ -76,7 +84,16 @@ export type BatchOrdersResult = {
   total: number;
   page: number;
   totalPages: number;
-  summary: { totalOrders: number; totalKgSold: number; kgLeft: number; revenue: number };
+  summary: {
+    totalOrders: number;
+    totalKgSold: number;
+    kgLeft: number;
+    revenue: number;
+    totalKg?: number;
+    availableKg?: number;
+    reservedKg?: number;
+    confirmedKg?: number;
+  };
 };
 
 // GET /api/batches - public list of open batches (search/filter/sort/page).

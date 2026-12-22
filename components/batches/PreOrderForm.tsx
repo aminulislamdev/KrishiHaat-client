@@ -9,6 +9,7 @@ import { Select } from "@/components/shared/Select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clearToken, ensureApiToken } from "@/lib/auth-client";
 import type { Batch } from "@/lib/api/batches";
+import { isHarvestExpired } from "@/lib/batch-eligibility";
 import { createOrder } from "@/lib/api/orders";
 import { getMe, type UserProfile } from "@/lib/api/users";
 import { DISTRICTS } from "@/lib/constants";
@@ -73,9 +74,8 @@ export function PreOrderForm({ batch }: { batch: Batch }) {
   const deliveryCharge = batch.deliveryCharge ?? 0;
   const minOrderKg = batch.minOrderKg ?? 1;
 
-  const harvestPassed = batch.harvestDate
-    ? new Date(batch.harvestDate).getTime() < Date.now()
-    : false;
+  // The harvest day itself is still orderable; the next Dhaka day is not.
+  const harvestPassed = isHarvestExpired(batch.harvestDate);
 
   const isSoldOut = availableKg === 0;
   const isClosed = batch.status !== "open" || harvestPassed;
