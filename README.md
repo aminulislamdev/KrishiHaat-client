@@ -176,7 +176,9 @@ Vercel environment variables for the web project:
 | `MONGODB_URI` | Atlas connection string (secret) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional, for Google login |
 
-Google OAuth (if used) needs `https://krishihaat-c.vercel.app` as an authorized JavaScript origin and `https://krishihaat-c.vercel.app/api/auth/callback/google` as an authorized redirect URI. `BETTER_AUTH_URL` must be the web URL, never the API URL.
+Google OAuth (if used) needs `https://krishihaat-c.vercel.app` as an authorized JavaScript origin and `https://krishihaat-c.vercel.app/api/auth/callback/google` as an authorized redirect URI. For local Google sign-in testing, also add `http://localhost:3000/api/auth/callback/google`. `BETTER_AUTH_URL` must be the web URL, never the API URL.
+
+OAuth state and PKCE are kept in an encrypted, HttpOnly, `SameSite=Lax` cookie (`account.storeStateStrategy: "cookie"`), not in a one-time `verification` document. CSRF/state verification remains enabled and callbacks work across Vercel serverless instances without depending on a single-use database row. The auth origin is derived from the request host against an explicit allowlist (production host plus localhost in development), so cookies and Google's redirect URI always belong to the same origin.
 
 ## Known limitations
 
