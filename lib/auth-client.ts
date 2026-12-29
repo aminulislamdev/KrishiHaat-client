@@ -1,11 +1,15 @@
 import { createAuthClient } from "better-auth/react";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 
-// Same origin in the browser. The env value covers SSR and the build,
-// and the deployed web URL is the safe fallback when nothing is set.
+// Auth is always same-origin (/api/auth/*). In the browser, use the actual
+// origin so production, Vercel previews and localhost each call their own
+// server: sending auth requests to a different origin would make the OAuth
+// state cookie third-party and get it dropped (especially in Incognito).
+// The env value only covers SSR / build-time clients.
 const authBaseURL =
-  process.env.NEXT_PUBLIC_BETTER_AUTH_URL ??
-  (typeof window !== "undefined" ? window.location.origin : "https://krishihaat-c.vercel.app");
+  typeof window !== "undefined"
+    ? window.location.origin
+    : (process.env.NEXT_PUBLIC_BETTER_AUTH_URL ?? "https://krishihaat-c.vercel.app");
 
 // BetterAuth client for the Next.js app.
 // The additionalFields tell TypeScript about our extra user fields

@@ -28,6 +28,9 @@ export function LoginForm() {
   // dashboard is used below. Only internal paths are accepted - an absolute
   // URL would turn the login link into an open redirect.
   const redirectTo = safeInternalPath(searchParams.get("redirect")) ?? "";
+  // BetterAuth redirects failed OAuth callbacks to /login?error=... - tell the
+  // user to retry instead of showing a blank form after a state failure.
+  const authError = searchParams.get("error");
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,6 +50,12 @@ export function LoginForm() {
   // One navigation per page load: the session effect and the submit handler
   // both use it, so a successful login can never navigate twice.
   const hasNavigated = useRef(false);
+
+  useEffect(() => {
+    if (authError) {
+      toast.error("Sign-in could not be completed. Please try again.");
+    }
+  }, [authError]);
 
   useEffect(() => {
     // Already signed in (a revisit)? Skip the form entirely - but still
