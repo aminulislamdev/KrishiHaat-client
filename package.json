@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test lib/redirect.test.ts lib/batch-eligibility.test.ts lib/auth-redirect.test.ts"
+    "test": "tsx --test lib/redirect.test.ts lib/batch-eligibility.test.ts lib/auth-redirect.test.ts lib/auth-oauth-state.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
